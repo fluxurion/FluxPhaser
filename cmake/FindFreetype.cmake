@@ -1,0 +1,12 @@
+# FindFreetype.cmake shim for FetchContent freetype
+if(TARGET freetype)
+    if(NOT TARGET Freetype::Freetype)
+        add_library(Freetype::Freetype ALIAS freetype)
+    endif()
+    set(FREETYPE_FOUND TRUE)
+    get_target_property(FREETYPE_INCLUDE_DIRS freetype INTERFACE_INCLUDE_DIRECTORIES)
+    set(FREETYPE_LIBRARIES freetype)
+    set(FREETYPE_VERSION_STRING "2.13.3")
+else()
+    include(${CMAKE_ROOT}/Modules/FindFreetype.cmake)
+endif()

@@ -1,0 +1,189 @@
+/* FluxPhaser RmlUi 6 Base Stylesheet */
+
+body {
+    font-family: "Segoe UI";
+    font-size: 13dp;
+    color: #e6edf3;
+    background-color: rgba(0, 0, 0, 0);
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+div, p, span, h1, h2, h3, h4, button, input, select, textarea {
+    box-sizing: border-box;
+}
+
+.app-root {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+scrollbarvertical { width: 7dp; background-color: transparent; }
+scrollbarvertical slidertrack { background-color: transparent; }
+scrollbarvertical sliderbar { background-color: rgba(57, 208, 216, 75); border-radius: 3dp; }
+scrollbarvertical sliderbar:hover { background-color: rgba(57, 208, 216, 140); }
+scrollbarhorizontal { height: 7dp; background-color: transparent; }
+scrollbarhorizontal slidertrack { background-color: transparent; }
+scrollbarhorizontal sliderbar { background-color: rgba(57, 208, 216, 75); border-radius: 3dp; }
+
+.glass {
+    background-color: rgba(13, 18, 24, 202);
+    border-color: rgba(48, 54, 61, 140);
+}
+
+.glass-card {
+    background-color: rgba(20, 26, 36, 198);
+    border-width: 1dp;
+    border-color: rgba(48, 54, 61, 140);
+    border-radius: 10dp;
+    box-shadow: 0 4dp 20dp rgba(0, 0, 0, 110);
+}
+
+.glass-phase {
+    background-color: rgba(22, 29, 42, 198);
+    border-width: 1dp;
+    border-color: rgba(57, 208, 216, 48);
+    border-radius: 10dp;
+    box-shadow: 0 2dp 14dp rgba(0, 0, 0, 90);
+}
+
+.glass-sub {
+    background-color: rgba(28, 36, 52, 170);
+    border-width: 1dp;
+    border-color: rgba(88, 166, 255, 36);
+    border-radius: 6dp;
+}
+
+input.text, input.password, textarea {
+    font-family: "Segoe UI";
+    font-size: 13dp;
+    color: #e6edf3;
+    background-color: rgba(10, 14, 20, 180);
+    border-width: 1dp;
+    border-color: rgba(48, 54, 61, 150);
+    border-radius: 6dp;
+    padding: 5dp 9dp;
+    cursor: text;
+}
+
+input.text:focus, input.password:focus, textarea:focus {
+    border-color: #39d0d8;
+}
+
+input.checkbox {
+    width: 15dp;
+    height: 15dp;
+    background-color: rgba(10, 14, 20, 200);
+    border-width: 1dp;
+    border-color: rgba(57, 208, 216, 120);
+    border-radius: 3dp;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+input.checkbox:checked {
+    background-color: #39d0d8;
+    border-color: #39d0d8;
+}
+
+select {
+    font-family: "Segoe UI";
+    font-size: 13dp;
+    color: #e6edf3;
+    background-color: rgba(10, 14, 20, 185);
+    border-width: 1dp;
+    border-color: rgba(48, 54, 61, 150);
+    border-radius: 6dp;
+    height: 30dp;
+    cursor: pointer;
+}
+
+select selectvalue { padding: 5dp 8dp; color: #e6edf3; }
+select selectarrow {
+    width: 22dp;
+    height: 28dp;
+    background-color: rgba(57, 208, 216, 25);
+    border-left-width: 1dp;
+    border-left-color: rgba(48, 54, 61, 110);
+}
+select selectbox {
+    background-color: #0d1218;
+    border-width: 1dp;
+    border-color: rgba(57, 208, 216, 100);
+    border-radius: 6dp;
+    padding: 4dp;
+    max-height: 220dp;
+    overflow-y: auto;
+}
+select selectbox option { padding: 6dp 10dp; color: #e6edf3; border-radius: 4dp; }
+select selectbox option:hover { background-color: rgba(57, 208, 216, 50); color: #ffffff; }
+select selectbox option:checked { background-color: rgba(57, 208, 216, 80); color: #39d0d8; font-weight: bold; }
+
+button {
+    font-family: "Segoe UI";
+    font-size: 13dp;
+    cursor: pointer;
+    border-radius: 6dp;
+    text-align: center;
+    padding: 6dp 12dp;
+    border-width: 1dp;
+    border-color: transparent;
+    background-color: transparent;
+    color: #e6edf3;
+}
+
+.btn-primary {
+    decorator: linear-gradient(135deg, rgba(57, 208, 216, 60), rgba(88, 166, 255, 65));
+    border-color: rgba(57, 208, 216, 100);
+    color: #e6edf3;
+    font-weight: bold;
+}
+
+.btn-primary:hover {
+    decorator: linear-gradient(135deg, rgba(57, 208, 216, 100), rgba(88, 166, 255, 100));
+    border-color: #39d0d8;
+    box-shadow: 0 0 14dp rgba(57, 208, 216, 70);
+}
+
+.btn-green { background-color: rgba(63, 185, 80, 35); border-color: rgba(63, 185, 80, 90); color: #3fb950; font-weight: bold; }
+.btn-green:hover { background-color: rgba(63, 185, 80, 70); color: #ffffff; }
+
+.btn-blue { background-color: rgba(88, 166, 255, 35); border-color: rgba(88, 166, 255, 90); color: #58a6ff; font-weight: bold; }
+.btn-blue:hover { background-color: rgba(88, 166, 255, 70); color: #ffffff; }
+
+.btn-cyan { background-color: rgba(57, 208, 216, 35); border-color: rgba(57, 208, 216, 90); color: #39d0d8; font-weight: bold; }
+.btn-cyan:hover { background-color: rgba(57, 208, 216, 70); color: #ffffff; }
+
+.btn-danger { background-color: rgba(248, 81, 73, 38); border-color: rgba(248, 81, 73, 85); color: #f85149; font-weight: bold; }
+.btn-danger:hover { background-color: rgba(248, 81, 73, 75); color: #ffffff; }
+
+.btn-orange { background-color: rgba(210, 153, 34, 35); border-color: rgba(210, 153, 34, 85); color: #d29922; font-weight: bold; }
+.btn-orange:hover { background-color: rgba(210, 153, 34, 70); color: #ffffff; }
+
+.btn-ghost { background-color: rgba(255, 255, 255, 8); border-color: rgba(48, 54, 61, 130); color: #8b949e; }
+.btn-ghost:hover { background-color: #2a3142; color: #e6edf3; }
+
+button.disabled { opacity: 0.45; cursor: default; }
+
+.badge {
+    display: inline-block;
+    padding: 2dp 8dp;
+    border-radius: 4dp;
+    font-size: 11dp;
+    font-weight: bold;
+    border-width: 1dp;
+}
+
+.badge-blue { background-color: rgba(88, 166, 255, 38); color: #58a6ff; border-color: rgba(88, 166, 255, 65); }
+.badge-purple { background-color: rgba(188, 140, 255, 38); color: #bc8cff; border-color: rgba(188, 140, 255, 65); }
+.badge-green { background-color: rgba(63, 185, 80, 38); color: #3fb950; border-color: rgba(63, 185, 80, 65); }
+.badge-orange { background-color: rgba(210, 153, 34, 38); color: #d29922; border-color: rgba(210, 153, 34, 65); }
+.badge-red { background-color: rgba(248, 81, 73, 38); color: #f85149; border-color: rgba(248, 81, 73, 65); }
+.badge-cyan { background-color: rgba(57, 208, 216, 38); color: #39d0d8; border-color: rgba(57, 208, 216, 65); }
+
+.hidden { display: none; }

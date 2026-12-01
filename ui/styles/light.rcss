@@ -1,0 +1,24 @@
+/* FluxPhaser Light Theme Overrides */
+
+body.theme-light { color: #1a1a1a; }
+body.theme-light .glass { background-color: rgba(245, 247, 250, 240); border-color: rgba(0, 0, 0, 38); }
+body.theme-light .glass-card { background-color: rgba(255, 255, 255, 245); border-color: rgba(0, 0, 0, 38); box-shadow: 0 4dp 18dp rgba(0, 0, 0, 32); }
+body.theme-light .glass-phase { background-color: rgba(242, 245, 249, 240); border-color: rgba(0, 128, 160, 60); }
+body.theme-light .glass-sub, body.theme-light .cond-row-box { background-color: rgba(235, 239, 245, 240); border-color: rgba(0, 0, 0, 35); }
+body.theme-light input.text, body.theme-light input.password, body.theme-light textarea, body.theme-light select,
+body.theme-light .searchable-trigger, body.theme-light .db-status-btn, body.theme-light .segmented-toggle,
+body.theme-light .toggle-group, body.theme-light .zone-list-box, body.theme-light .preset-bar {
+    background-color: #eef1f5; border-color: rgba(0, 0, 0, 40); color: #1a1a1a;
+}
+body.theme-light select selectvalue { color: #1a1a1a; }
+body.theme-light select selectbox, body.theme-light .modal-box, body.theme-light .floating-popup {
+    background-color: #ffffff; border-color: rgba(0, 128, 160, 80); color: #1a1a1a;
+}
+body.theme-light select selectbox option, body.theme-light .popup-item-title, body.theme-light .sql-code-box { color: #1a1a1a; }
+body.theme-light .recent-item, body.theme-light .spawn-row { background-color: rgba(255, 255, 255, 240); border-color: rgba(0, 0, 0, 36); }
+body.theme-light .btn-ghost, body.theme-light .welcome-subtitle, body.theme-light .field-label, body.theme-light .section-title { color: #4a5568; }
+body.theme-light .btn-primary { color: #1a1a1a; }
+body.theme-light .sql-kw { color: #0066cc; }
+body.theme-light .sql-col { color: #7c3aed; }
+body.theme-light .sql-str { color: #16a34a; }
+body.theme-light .sql-num { color: #d97706; }

@@ -1,0 +1,20 @@
+<rml>
+<head>
+    <title>FluxPhaser — HeronCore Phasing Editor</title>
+    <link type="text/rcss" href="styles/base.rcss" />
+    <link type="text/rcss" href="styles/components.rcss" />
+    <link type="text/rcss" href="styles/light.rcss" />
+</head>
+<body id="app-body">
+<div class="app-root">
+    <div id="sidebar" class="sidebar glass"></div>
+    <div class="main-area">
+        <div id="topbar" class="topbar glass"></div>
+        <div id="content-body" class="content-body"></div>
+    </div>
+    <div id="modal-root"></div>
+    <div id="popup-root"></div>
+    <div id="toast-root"></div>
+</div>
+</body>
+</rml>
