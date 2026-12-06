@@ -76,6 +76,12 @@ const std::unordered_map<std::string, std::string>& GetEnMap() {
         {"clearPhaseAreaOpt", "Clear phase_area for these zoneIds"},
         {"includePhaseNameOpt", "Include phase_name table SQL"},
         {"writeUpdateFile", "Write Update File"},
+        {"loadZone", "Load Zone"},
+        {"browseZones", "Browse Zones"},
+        {"zoneBrowserTitle", "Existing Zones in Database"},
+        {"addPhaseToZone", "+ Add Phase to Zone"},
+        {"duplicate", "Duplicate"},
+        {"filterPhases", "Filter phases (ID / comment)..."},
     };
     return m;
 }
@@ -151,6 +157,12 @@ const std::unordered_map<std::string, std::string>& GetHuMap() {
         {"clearPhaseAreaOpt", "phase_area törlése ezekhez a zónákhoz"},
         {"includePhaseNameOpt", "phase_name SQL beillesztése"},
         {"writeUpdateFile", "Update Fájl Mentése"},
+        {"loadZone", "Zóna betöltése"},
+        {"browseZones", "Zónák böngészése"},
+        {"zoneBrowserTitle", "Meglévő Zónák az Adatbázisban"},
+        {"addPhaseToZone", "+ Új Phase ehhez a Zónához"},
+        {"duplicate", "Másolás"},
+        {"filterPhases", "Phase szűrés (ID / megjegyzés)..."},
     };
     return m;
 }

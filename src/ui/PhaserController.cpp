@@ -321,13 +321,32 @@ void PhaserController::RenderPhaseDefs() {
          << "<button class=\"btn-primary\" data-action=\"add-phasedef\">" << EscapeXml(T("addRow")) << "</button>"
          << "</div></div>";
 
+    // Zone Management Toolbar (Load existing zone / Browse DB zones / Add Phase to Zone / Filter)
+    html << "<div class=\"glass-card\" style=\"padding:11dp 15dp;margin-bottom:12dp;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;\">"
+         << "<div style=\"display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;\">"
+         << "<div class=\"field-cell\" style=\"margin-bottom:0;\"><div class=\"field-label\">Zone ID</div>"
+         << "<input type=\"text\" class=\"text\" style=\"width:100dp;\" data-input=\"zone-id-inp\" value=\"" << EscapeXml(zone_input_str_) << "\" /></div>"
+         << "<button class=\"btn-blue\" style=\"margin-right:6dp;\" data-action=\"load-zone-btn\">" << EscapeXml(T("loadZone")) << "</button>"
+         << "<button class=\"btn-cyan\" style=\"margin-right:6dp;\" data-action=\"open-zone-browser\">"
+         << EscapeXml(T("browseZones")) << (db_zones_.empty() ? "" : (" (" + std::to_string(db_zones_.size()) + ")")) << "</button>"
+         << "<button class=\"btn-primary\" data-action=\"add-phase-to-zone\">" << EscapeXml(T("addPhaseToZone")) << "</button>"
+         << "</div>"
+         << "<div class=\"field-cell\" style=\"margin-right:0;margin-bottom:0;\"><div class=\"field-label\">" << EscapeXml(T("filterPhases")) << "</div>"
+         << "<input type=\"text\" class=\"text\" style=\"width:220dp;\" data-input=\"pd-list-filter\" value=\"" << EscapeXml(phase_list_filter_) << "\" /></div>"
+         << "</div>";
+
     if (phase_defs_.empty()) {
         html << "<div class=\"glass-card\" style=\"padding:24dp;text-align:center;color:#8b949e;\">"
-             << "No phase_definitions in workspace. Click <b>+ Add Row</b>, load from DB, or pick a <b>Template</b>.</div>";
+             << "No phase_definitions in workspace. Enter a <b>Zone ID</b> and click <b>Load Zone</b>, click <b>Browse Zones</b>, or click <b>+ Add Phase to Zone</b>.</div>";
     }
 
+    std::string pfilt = ToLower(phase_list_filter_);
     for (size_t i = 0; i < phase_defs_.size(); ++i) {
         const auto& pd = phase_defs_[i];
+        if (!pfilt.empty()) {
+            std::string hay = ToLower(std::to_string(pd.zone_id) + " " + std::to_string(pd.entry) + " " + pd.phase_id + " " + pd.comment);
+            if (hay.find(pfilt) == std::string::npos) continue;
+        }
         std::string resolved = ResolvePhaseNamesList(pd.phase_id);
         bool is_exp = expanded_phase_defs_.count(pd_key(pd)) > 0;
 
@@ -360,6 +379,7 @@ void PhaserController::RenderPhaseDefs() {
         html << "</div>"
              << "<div style=\"display:flex;flex-direction:row;\">"
              << "<button class=\"btn-ghost\" style=\"margin-right:6dp;\" data-action=\"open-pd-flags\" data-idx=\"" << i << "\">Flags (" << static_cast<int>(pd.flags) << ")</button>"
+             << "<button class=\"btn-blue\" style=\"margin-right:6dp;\" data-action=\"dup-phasedef\" data-idx=\"" << i << "\">" << EscapeXml(T("duplicate")) << "</button>"
              << "<button class=\"btn-danger\" data-action=\"del-phasedef\" data-idx=\"" << i << "\">" << EscapeXml(T("delete")) << "</button>"
              << "</div></div>";
 
@@ -749,6 +769,41 @@ void PhaserController::RenderModal() {
              << "<button class=\"btn-ghost\" data-action=\"close-modal\">" << EscapeXml(T("cancel")) << "</button>"
              << "<button class=\"btn-primary\" data-action=\"confirm-export-update\">" << EscapeXml(T("writeUpdateFile")) << "</button>"
              << "</div></div>";
+    } else if (active_modal_ == ModalType::ZoneBrowser) {
+        std::string zf = ToLower(zone_picker_filter_);
+        html << "<div class=\"modal-box\" style=\"width:700dp;max-height:84%;\" data-action=\"stop-prop\">"
+             << "<div class=\"modal-header\"><div class=\"modal-title\"><span class=\"badge badge-cyan\">DB</span><span>" << EscapeXml(T("zoneBrowserTitle")) << " (" << db_zones_.size() << ")</span></div>"
+             << "<button class=\"btn-ghost\" data-action=\"close-modal\">X</button></div>"
+             << "<div class=\"modal-body\" style=\"overflow:hidden;\">"
+             << "<div style=\"display:flex;flex-direction:row;margin-bottom:10dp;\">"
+             << "<input type=\"text\" class=\"text\" style=\"flex:1;margin-right:8dp;\" data-input=\"zb-filter\" placeholder=\"Filter by Zone ID, Phase ID, or comment...\" value=\"" << EscapeXml(zone_picker_filter_) << "\" />"
+             << "<button class=\"btn-ghost\" data-action=\"refresh-zones\">Refresh</button>"
+             << "</div>"
+             << "<div style=\"max-height:420dp;overflow-y:auto;\">";
+        if (zones_loading_) {
+            html << "<div style=\"padding:24dp;text-align:center;color:#8b949e;\">Loading zones from database...</div>";
+        } else if (db_zones_.empty()) {
+            html << "<div style=\"padding:24dp;text-align:center;color:#8b949e;\">Connect to database to browse existing zones.</div>";
+        } else {
+            for (const auto& z : db_zones_) {
+                if (!zf.empty()) {
+                    std::string hay = ToLower(std::to_string(z.zone_id) + " " + z.sample_phases + " " + z.sample_comment);
+                    if (hay.find(zf) == std::string::npos) continue;
+                }
+                html << "<div class=\"popup-item\" style=\"border-bottom-width:1dp;border-bottom-color:rgba(56,72,92,70);padding:8dp 10dp;\" data-action=\"pick-zone\" data-zone=\"" << z.zone_id << "\">"
+                     << "<div style=\"display:flex;flex-direction:row;align-items:center;justify-content:space-between;\">"
+                     << "<div style=\"display:flex;flex-direction:row;align-items:center;\">"
+                     << "<span class=\"badge badge-cyan\" style=\"margin-right:8dp;\">Zone " << z.zone_id << "</span>"
+                     << "<span class=\"badge badge-purple\" style=\"margin-right:8dp;\">" << z.phase_count << " phases</span>"
+                     << "<span style=\"font-size:12dp;font-weight:bold;color:#f0f6fc;\">" << EscapeXml(z.sample_comment) << "</span>"
+                     << "</div>"
+                     << "<span style=\"font-size:11dp;color:#56d4dd;\">Phases: " << EscapeXml(z.sample_phases) << "</span>"
+                     << "</div></div>";
+            }
+        }
+        html << "</div></div><div class=\"modal-footer\">"
+             << "<button class=\"btn-ghost\" data-action=\"close-modal\">" << EscapeXml(T("close")) << "</button>"
+             << "</div></div>";
     }
 
     html << "</div>";
@@ -905,6 +960,7 @@ void PhaserController::HandleClick(Rml::Element* target) {
                     storage_.SaveSettings(settings_);
                     active_modal_ = ModalType::None;
                     ShowToast(msg, "success");
+                    RefreshZonesSummary();
                     RenderAll();
                 } else {
                     RenderModal();
@@ -914,6 +970,30 @@ void PhaserController::HandleClick(Rml::Element* target) {
         return;
     }
     if (action == "load-db") { LoadFromDbForActiveModule(); return; }
+    if (action == "load-zone-btn") {
+        uint32_t z = ParseU32(zone_input_str_, 0);
+        if (z == 0) { ShowToast("Enter a valid Zone ID", "error"); return; }
+        LoadZoneFromDb(z);
+        return;
+    }
+    if (action == "open-zone-browser") {
+        if (connected_ && db_zones_.empty() && !zones_loading_) RefreshZonesSummary();
+        active_modal_ = ModalType::ZoneBrowser;
+        RenderModal();
+        return;
+    }
+    if (action == "refresh-zones") {
+        if (connected_) RefreshZonesSummary();
+        return;
+    }
+    if (action == "pick-zone") {
+        uint32_t z = ParseU32(el->GetAttribute<Rml::String>("data-zone", "0"));
+        active_modal_ = ModalType::None;
+        RenderModal();
+        if (z > 0) LoadZoneFromDb(z);
+        return;
+    }
+    if (action == "add-phase-to-zone") { AddPhaseToActiveZone(); return; }
     if (action == "copy-sql") { CopySqlToClipboard(); return; }
     if (action == "export-sql") { ExportSqlToFile(); return; }
     if (action == "open-export-update") {
@@ -984,6 +1064,10 @@ void PhaserController::HandleClick(Rml::Element* target) {
     if (action == "del-phasedef" && idx < phase_defs_.size()) {
         phase_defs_.erase(phase_defs_.begin() + static_cast<ptrdiff_t>(idx));
         RenderAll();
+        return;
+    }
+    if (action == "dup-phasedef" && idx < phase_defs_.size()) {
+        DuplicatePhaseDef(idx);
         return;
     }
     if (action == "add-pd-cond" && idx < phase_defs_.size()) {
@@ -1087,6 +1171,16 @@ void PhaserController::HandleInputChange(Rml::Element* target, bool from_enter) 
     if (input_id == "exp-dir") { settings_.heroncore_updates_dir = val; storage_.SaveSettings(settings_); RenderModal(); return; }
     if (input_id == "exp-slug") { export_slug_ = val; RenderModal(); return; }
     if (input_id == "exp-title") { export_title_ = val; return; }
+    if (input_id == "zone-id-inp") {
+        zone_input_str_ = val;
+        if (from_enter) {
+            uint32_t z = ParseU32(val, 0);
+            if (z > 0) LoadZoneFromDb(z);
+        }
+        return;
+    }
+    if (input_id == "pd-list-filter") { phase_list_filter_ = val; if (from_enter) RenderPhaseDefs(); return; }
+    if (input_id == "zb-filter") { zone_picker_filter_ = val; RenderModal(); return; }
 
     size_t idx = static_cast<size_t>(ParseInt(el->GetAttribute<Rml::String>("data-idx", "0")));
     if (input_id == "pd-zone" && idx < phase_defs_.size()) {
@@ -1352,15 +1446,121 @@ void PhaserController::CopySqlToClipboard() {
     if (SetClipboardTextUtf8(sql)) ShowToast(T("copied"), "success");
 }
 
+void PhaserController::RefreshZonesSummary() {
+    if (!connected_) return;
+    zones_loading_ = true;
+    if (active_modal_ == ModalType::ZoneBrowser) RenderModal();
+    RunAsyncDb([this]() -> std::function<void()> {
+        std::vector<ZonePhaseSummary> zones;
+        std::string err;
+        bool ok = db_.LoadZonesSummary(zones, err);
+        return [this, ok, err, zones]() mutable {
+            zones_loading_ = false;
+            if (ok) {
+                db_zones_ = std::move(zones);
+                RenderPhaseDefs();
+                if (active_modal_ == ModalType::ZoneBrowser) RenderModal();
+            } else {
+                ShowToast(err, "error");
+                if (active_modal_ == ModalType::ZoneBrowser) RenderModal();
+            }
+        };
+    });
+}
+
+void PhaserController::LoadZoneFromDb(uint32_t zone_id) {
+    if (!connected_) { ShowToast(T("notConnected"), "error"); return; }
+    RunAsyncDb([this, zone_id]() -> std::function<void()> {
+        std::vector<PhaseDefinitionRow> defs;
+        std::vector<PhaseConditionRow> conds;
+        std::vector<PhaseAreaRow> areas;
+        std::string err;
+        bool ok = db_.LoadZoneExact(zone_id, defs, conds, areas, err);
+        return [this, ok, err, zone_id, defs, conds, areas]() mutable {
+            if (!ok) { ShowToast(err, "error"); return; }
+            active_zone_id_ = zone_id;
+            zone_input_str_ = std::to_string(zone_id);
+            phase_list_filter_.clear();
+            phase_defs_ = std::move(defs);
+            expanded_phase_defs_.clear();
+            if (phase_defs_.size() <= 15) {
+                for (const auto& p : phase_defs_) {
+                    expanded_phase_defs_.insert((static_cast<uint64_t>(p.zone_id) << 16) | static_cast<uint64_t>(p.entry));
+                }
+            }
+            conditions_.erase(std::remove_if(conditions_.begin(), conditions_.end(), [](const PhaseConditionRow& c) { return c.source_type == 23; }), conditions_.end());
+            conditions_.insert(conditions_.end(), conds.begin(), conds.end());
+            if (!areas.empty()) {
+                phase_areas_ = std::move(areas);
+            }
+            export_slug_ = "zone_" + std::to_string(zone_id) + "_phases";
+            export_title_ = "Zone " + std::to_string(zone_id) + " - phase_definitions and quest gates";
+            active_module_ = Module::PhaseDefs;
+            RenderAll();
+            ShowToast("Loaded Zone " + std::to_string(zone_id) + ": " + std::to_string(phase_defs_.size()) + " phases, " + std::to_string(conds.size()) + " conditions", "success");
+        };
+    });
+}
+
+void PhaserController::AddPhaseToActiveZone() {
+    uint32_t z = ParseU32(zone_input_str_, active_zone_id_);
+    if (z == 0 && !phase_defs_.empty()) z = phase_defs_[0].zone_id;
+    if (z == 0) z = 8490;
+    active_zone_id_ = z;
+    zone_input_str_ = std::to_string(z);
+
+    uint16_t next_e = 1;
+    for (const auto& pd : phase_defs_) {
+        if (pd.zone_id == z && pd.entry >= next_e) {
+            next_e = static_cast<uint16_t>(pd.entry + 1);
+        }
+    }
+    PhaseDefinitionRow nr{z, next_e, 0, "1001", 0, 0, 0, 0, "Zone " + std::to_string(z) + " - New Phase"};
+    expanded_phase_defs_.insert((static_cast<uint64_t>(nr.zone_id) << 16) | static_cast<uint64_t>(nr.entry));
+    phase_defs_.insert(phase_defs_.begin(), std::move(nr));
+    phase_list_filter_.clear();
+    RenderAll();
+    ShowToast("Added Entry #" + std::to_string(next_e) + " to Zone " + std::to_string(z), "success");
+}
+
+void PhaserController::DuplicatePhaseDef(size_t pd_idx) {
+    if (pd_idx >= phase_defs_.size()) return;
+    PhaseDefinitionRow copy = phase_defs_[pd_idx];
+    uint16_t old_e = copy.entry;
+    uint16_t next_e = 1;
+    for (const auto& pd : phase_defs_) {
+        if (pd.zone_id == copy.zone_id && pd.entry >= next_e) {
+            next_e = static_cast<uint16_t>(pd.entry + 1);
+        }
+    }
+    copy.entry = next_e;
+    copy.comment += " (copy)";
+    expanded_phase_defs_.insert((static_cast<uint64_t>(copy.zone_id) << 16) | static_cast<uint64_t>(copy.entry));
+
+    std::vector<PhaseConditionRow> cloned_conds;
+    for (const auto& c : conditions_) {
+        if (c.source_type == 23 && c.source_group == copy.zone_id && c.source_entry == static_cast<int32_t>(old_e)) {
+            PhaseConditionRow cc = c;
+            cc.source_entry = static_cast<int32_t>(next_e);
+            cloned_conds.push_back(std::move(cc));
+        }
+    }
+    conditions_.insert(conditions_.end(), cloned_conds.begin(), cloned_conds.end());
+    phase_defs_.insert(phase_defs_.begin() + static_cast<ptrdiff_t>(pd_idx + 1), std::move(copy));
+    RenderAll();
+    ShowToast("Duplicated to Entry #" + std::to_string(next_e), "success");
+}
+
 void PhaserController::RunSmokeExercise() {
     ApplyPreset("preset_quest_chain_3stage", false);
+    DuplicatePhaseDef(0);
     active_module_ = Module::PhaseDefs;
     RenderAll();
     active_module_ = Module::SqlStudio;
     RenderAll();
     settings_.theme = Theme::Light;
     ApplyBodyThemeClass();
-    active_modal_ = ModalType::ExportUpdate;
+    active_modal_ = ModalType::ZoneBrowser;
     RenderAll();
 }
 

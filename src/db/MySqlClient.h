@@ -36,6 +36,17 @@ public:
         std::vector<PhaseConditionRow>& out_conds,
         std::string& out_error);
 
+    bool LoadZonesSummary(
+        std::vector<ZonePhaseSummary>& out_zones,
+        std::string& out_error);
+
+    bool LoadZoneExact(
+        uint32_t zone_id,
+        std::vector<PhaseDefinitionRow>& out_defs,
+        std::vector<PhaseConditionRow>& out_conds,
+        std::vector<PhaseAreaRow>& out_areas,
+        std::string& out_error);
+
     bool LoadPhaseAreas(
         const std::string& filter,
         std::vector<PhaseAreaRow>& out_areas,

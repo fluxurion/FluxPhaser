@@ -245,6 +245,110 @@ bool MySqlClient::LoadPhaseDefinitions(
     return true;
 }
 
+bool MySqlClient::LoadZonesSummary(
+    std::vector<ZonePhaseSummary>& out_zones,
+    std::string& out_error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!conn_) { out_error = "Not connected to database"; return false; }
+    out_zones.clear();
+
+    std::string q =
+        "SELECT zoneId, COUNT(*) AS cnt, "
+        "COALESCE(SUBSTRING_INDEX(GROUP_CONCAT(DISTINCT NULLIF(phaseId,'') ORDER BY entry SEPARATOR ', '), ', ', 4), ''), "
+        "COALESCE(MIN(NULLIF(comment,'')), '') "
+        "FROM phase_definitions GROUP BY zoneId ORDER BY zoneId";
+    if (mysql_real_query(conn_, q.c_str(), static_cast<unsigned long>(q.size())) != 0) {
+        out_error = std::string("Query failed: ") + mysql_error(conn_);
+        return false;
+    }
+    MYSQL_RES* res = mysql_store_result(conn_);
+    if (!res) { out_error = mysql_error(conn_); return false; }
+
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(res)) != nullptr) {
+        unsigned long* lens = mysql_fetch_lengths(res);
+        ZonePhaseSummary z;
+        z.zone_id = SafeU32(row[0]);
+        z.phase_count = static_cast<int>(SafeI64(row[1]));
+        z.sample_phases = SafeStr(row[2], lens[2]);
+        z.sample_comment = SafeStr(row[3], lens[3]);
+        out_zones.push_back(std::move(z));
+    }
+    mysql_free_result(res);
+    return true;
+}
+
+bool MySqlClient::LoadZoneExact(
+    uint32_t zone_id,
+    std::vector<PhaseDefinitionRow>& out_defs,
+    std::vector<PhaseConditionRow>& out_conds,
+    std::vector<PhaseAreaRow>& out_areas,
+    std::string& out_error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!conn_) { out_error = "Not connected to database"; return false; }
+    out_defs.clear();
+    out_conds.clear();
+    out_areas.clear();
+
+    std::string q =
+        "SELECT zoneId, entry, phasemask, phaseId, PreloadMapID, VisibleMapID, UiWorldMapAreaID, flags, comment "
+        "FROM phase_definitions WHERE zoneId = " + std::to_string(zone_id) + " ORDER BY entry";
+    if (mysql_real_query(conn_, q.c_str(), static_cast<unsigned long>(q.size())) != 0) {
+        out_error = std::string("Query failed: ") + mysql_error(conn_);
+        return false;
+    }
+    MYSQL_RES* res = mysql_store_result(conn_);
+    if (!res) { out_error = mysql_error(conn_); return false; }
+
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(res)) != nullptr) {
+        unsigned long* lens = mysql_fetch_lengths(res);
+        PhaseDefinitionRow d;
+        d.zone_id = SafeU32(row[0]);
+        d.entry = static_cast<uint16_t>(SafeU32(row[1]));
+        d.phasemask = SafeU64(row[2]);
+        d.phase_id = SafeStr(row[3], lens[3]);
+        d.preload_map_id = static_cast<uint16_t>(SafeU32(row[4]));
+        d.visible_map_id = static_cast<uint16_t>(SafeU32(row[5]));
+        d.ui_worldmap_area_id = static_cast<uint16_t>(SafeU32(row[6]));
+        d.flags = static_cast<uint8_t>(SafeU32(row[7]));
+        d.comment = SafeStr(row[8], lens[8]);
+        out_defs.push_back(std::move(d));
+    }
+    mysql_free_result(res);
+
+    std::string cerr;
+    QueryConditions(
+        conn_,
+        "WHERE SourceTypeOrReferenceId = 23 AND SourceGroup = " + std::to_string(zone_id) + " ORDER BY SourceEntry, ElseGroup",
+        out_conds,
+        cerr);
+
+    // Also load any phase_area entries matching this zone/area id
+    std::unordered_set<uint32_t> disabled_phases;
+    std::string dis_sql = "SELECT entry FROM disables WHERE sourceType = 11";
+    if (mysql_real_query(conn_, dis_sql.c_str(), static_cast<unsigned long>(dis_sql.size())) == 0) {
+        if (MYSQL_RES* dres = mysql_store_result(conn_)) {
+            MYSQL_ROW drow;
+            while ((drow = mysql_fetch_row(dres)) != nullptr) disabled_phases.insert(SafeU32(drow[0]));
+            mysql_free_result(dres);
+        }
+    }
+    std::string pa_sql = "SELECT AreaId, PhaseId, Comment FROM phase_area WHERE AreaId = " + std::to_string(zone_id) + " ORDER BY PhaseId";
+    if (mysql_real_query(conn_, pa_sql.c_str(), static_cast<unsigned long>(pa_sql.size())) == 0) {
+        if (MYSQL_RES* ares = mysql_store_result(conn_)) {
+            MYSQL_ROW arow;
+            while ((arow = mysql_fetch_row(ares)) != nullptr) {
+                unsigned long* lens = mysql_fetch_lengths(ares);
+                uint32_t pid = SafeU32(arow[1]);
+                out_areas.push_back({SafeU32(arow[0]), pid, SafeStr(arow[2], lens[2]), disabled_phases.count(pid) > 0});
+            }
+            mysql_free_result(ares);
+        }
+    }
+    return true;
+}
+
 bool MySqlClient::LoadPhaseAreas(
     const std::string& filter,
     std::vector<PhaseAreaRow>& out_areas,

@@ -43,7 +43,7 @@ public:
 
 private:
     enum class Module { PhaseDefs = 0, PhaseArea = 1, Terrain = 2, PhaseNames = 3, Spawns = 4, Templates = 5, SqlStudio = 6 };
-    enum class ModalType { None, Db, ConfirmRun, ExportUpdate };
+    enum class ModalType { None, Db, ConfirmRun, ExportUpdate, ZoneBrowser };
     enum class PopupType { None, ConditionSelect, FlagsSelect };
 
     struct DomListener;
@@ -75,6 +75,10 @@ private:
     std::string LookupPhaseName(uint32_t id) const;
 
     void LoadFromDbForActiveModule();
+    void RefreshZonesSummary();
+    void LoadZoneFromDb(uint32_t zone_id);
+    void AddPhaseToActiveZone();
+    void DuplicatePhaseDef(size_t pd_idx);
     void ApplyPreset(const std::string& preset_id, bool append);
     void ConvertAreaToPhaseDef(size_t area_idx);
     void AddQuickGate(size_t pd_idx, const std::string& kind);
@@ -107,6 +111,12 @@ private:
     std::vector<SpawnPhaseBatch> spawn_batches_;
 
     std::string db_filter_;
+    uint32_t active_zone_id_ = 0;
+    std::string zone_input_str_;
+    std::string phase_list_filter_;
+    std::vector<ZonePhaseSummary> db_zones_;
+    std::string zone_picker_filter_;
+    bool zones_loading_ = false;
     std::set<uint64_t> expanded_phase_defs_;
     bool phase_name_table_exists_ = false;
     SqlExecResult last_exec_;

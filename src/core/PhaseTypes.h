@@ -121,6 +121,14 @@ struct PhasePreset {
     std::vector<PhaseConditionRow> conditions;
 };
 
+// Summary of an existing zone in `phase_definitions`
+struct ZonePhaseSummary {
+    uint32_t zone_id = 0;
+    int phase_count = 0;
+    std::string sample_phases;
+    std::string sample_comment;
+};
+
 struct DbConfig {
     std::string host = "127.0.0.1";
     uint16_t port = 3306;
