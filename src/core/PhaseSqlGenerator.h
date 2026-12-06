@@ -19,10 +19,16 @@ struct PhaseWorkspaceData {
     std::vector<PhaseConditionRow> conditions;
     std::vector<SpawnPhaseBatch> spawn_batches;
     bool include_create_phase_name = true;
+    bool include_phase_name_sql = false;
+    bool clear_phase_area_for_zones = false;
+    std::string update_title;
 };
 
 std::string GenerateFullPhasingSQL(const PhaseWorkspaceData& data, bool include_header = true);
 std::string HighlightSqlToRml(const std::string& sql);
 std::vector<std::string> SplitSqlStatements(const std::string& sql);
+
+std::string DetectNextHeronCoreUpdateNumber(const std::string& updates_dir);
+std::string SanitizeUpdateSlug(const std::string& raw);
 
 } // namespace phaser

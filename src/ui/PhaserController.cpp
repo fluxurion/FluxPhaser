@@ -244,12 +244,29 @@ void PhaserController::RenderSidebar() {
     el->SetInnerRML(html.str());
 }
 
+PhaseWorkspaceData PhaserController::BuildWorkspaceData() const {
+    PhaseWorkspaceData ws;
+    ws.phase_defs = phase_defs_;
+    ws.phase_areas = phase_areas_;
+    ws.phase_names = phase_names_;
+    ws.terrain_swaps = terrain_swaps_;
+    ws.terrain_worldmaps = terrain_worldmaps_;
+    ws.spell_phases = spell_phases_;
+    ws.conditions = conditions_;
+    ws.spawn_batches = spawn_batches_;
+    ws.include_create_phase_name = settings_.create_phase_name_table;
+    ws.include_phase_name_sql = export_include_phase_name_;
+    ws.clear_phase_area_for_zones = export_clear_phase_area_;
+    ws.update_title = export_title_;
+    return ws;
+}
+
 void PhaserController::RenderTopbar() {
     if (!doc_) return;
     auto* el = doc_->GetElementById("topbar");
     if (!el) return;
 
-    PhaseWorkspaceData ws{phase_defs_, phase_areas_, phase_names_, terrain_swaps_, terrain_worldmaps_, spell_phases_, conditions_, spawn_batches_, settings_.create_phase_name_table};
+    auto ws = BuildWorkspaceData();
     std::string sql = GenerateFullPhasingSQL(ws, false);
     auto stmts = SplitSqlStatements(sql);
     bool fs = is_fullscreen_ ? is_fullscreen_() : false;
@@ -263,7 +280,8 @@ void PhaserController::RenderTopbar() {
          << "<div class=\"topbar-right\">"
          << "<button class=\"btn-ghost\" data-action=\"clear-all\">Clear</button>"
          << "<button class=\"btn-blue\" data-action=\"copy-sql\">" << EscapeXml(T("copy")) << "</button>"
-         << "<button class=\"btn-cyan\" data-action=\"export-sql\">" << EscapeXml(T("exportSql")) << "</button>"
+         << "<button class=\"btn-ghost\" data-action=\"export-sql\">" << EscapeXml(T("exportSql")) << "</button>"
+         << "<button class=\"btn-primary\" data-action=\"open-export-update\">" << EscapeXml(T("exportUpdate")) << "</button>"
          << "<button class=\"btn-exec" << ((!connected_ || stmts.empty()) ? " disabled" : "") << "\" data-action=\"ask-run-sql\">"
          << EscapeXml(T("runSql")) << "</button>"
          << "<button class=\"btn-ghost\" data-action=\"toggle-fullscreen\" title=\"" << EscapeXml(T("fullscreen")) << "\">" << (fs ? "Win" : "F11") << "</button>"
@@ -399,7 +417,14 @@ void PhaserController::RenderPhaseDefs() {
                  << "</div></div>";
         }
 
-        html << "<button class=\"btn-cyan\" style=\"margin-top:8dp;\" data-action=\"add-pd-cond\" data-idx=\"" << i << "\">" << EscapeXml(T("addCondition")) << "</button>"
+        html << "<div style=\"display:flex;flex-direction:row;flex-wrap:wrap;margin-top:8dp;\">"
+             << "<button class=\"btn-cyan\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"add-pd-cond\" data-idx=\"" << i << "\">" << EscapeXml(T("addCondition")) << "</button>"
+             << "<button class=\"btn-ghost\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"before_quest\">+ Before Quest</button>"
+             << "<button class=\"btn-ghost\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"active_quest\">+ Active Quest</button>"
+             << "<button class=\"btn-ghost\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"after_quest\">+ After Quest</button>"
+             << "<button class=\"btn-blue\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"quest_window\">+ Quest Window (Q1..Q2)</button>"
+             << "<button class=\"btn-ghost\" style=\"margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"aura\">+ Aura Gate</button>"
+             << "</div>"
              << "</div>";
     }
 
@@ -619,7 +644,7 @@ void PhaserController::RenderSqlStudio() {
     auto* el = doc_->GetElementById("content-body");
     if (!el) return;
 
-    PhaseWorkspaceData ws{phase_defs_, phase_areas_, phase_names_, terrain_swaps_, terrain_worldmaps_, spell_phases_, conditions_, spawn_batches_, settings_.create_phase_name_table};
+    auto ws = BuildWorkspaceData();
     std::string sql = GenerateFullPhasingSQL(ws, true);
     auto stmts = SplitSqlStatements(sql);
 
@@ -629,7 +654,8 @@ void PhaserController::RenderSqlStudio() {
          << "<div class=\"module-sub\">" << EscapeXml(T("sqlStudioSub")) << "</div></div>"
          << "<div style=\"display:flex;flex-direction:row;\">"
          << "<button class=\"btn-blue\" style=\"margin-right:6dp;\" data-action=\"copy-sql\">" << EscapeXml(T("copy")) << "</button>"
-         << "<button class=\"btn-cyan\" style=\"margin-right:6dp;\" data-action=\"export-sql\">" << EscapeXml(T("exportSql")) << "</button>"
+         << "<button class=\"btn-ghost\" style=\"margin-right:6dp;\" data-action=\"export-sql\">" << EscapeXml(T("exportSql")) << "</button>"
+         << "<button class=\"btn-primary\" style=\"margin-right:6dp;\" data-action=\"open-export-update\">" << EscapeXml(T("exportUpdate")) << "</button>"
          << "<button class=\"btn-exec" << ((!connected_ || stmts.empty()) ? " disabled" : "") << "\" data-action=\"ask-run-sql\">"
          << (exec_busy_ ? "..." : EscapeXml(T("runSql"))) << "</button>"
          << "</div></div>";
@@ -686,7 +712,7 @@ void PhaserController::RenderModal() {
              << "<button class=\"btn-primary\" data-action=\"db-connect\">" << (modal_db_busy_ ? "..." : EscapeXml(T("connect"))) << "</button>"
              << "</div></div>";
     } else if (active_modal_ == ModalType::ConfirmRun) {
-        PhaseWorkspaceData ws{phase_defs_, phase_areas_, phase_names_, terrain_swaps_, terrain_worldmaps_, spell_phases_, conditions_, spawn_batches_, settings_.create_phase_name_table};
+        auto ws = BuildWorkspaceData();
         auto stmts = SplitSqlStatements(GenerateFullPhasingSQL(ws, false));
         html << "<div class=\"modal-box\" data-action=\"stop-prop\">"
              << "<div class=\"modal-header\"><div class=\"modal-title\"><span class=\"badge badge-green\">SQL</span><span>" << EscapeXml(T("confirmRunTitle")) << "</span></div>"
@@ -697,6 +723,31 @@ void PhaserController::RenderModal() {
              << "</div><div class=\"modal-footer\">"
              << "<button class=\"btn-ghost\" data-action=\"close-modal\">" << EscapeXml(T("cancel")) << "</button>"
              << "<button class=\"btn-exec\" data-action=\"confirm-run-sql\">" << EscapeXml(T("runNow")) << "</button>"
+             << "</div></div>";
+    } else if (active_modal_ == ModalType::ExportUpdate) {
+        std::string next_num = DetectNextHeronCoreUpdateNumber(settings_.heroncore_updates_dir);
+        std::string slug = SanitizeUpdateSlug(export_slug_);
+        std::string preview_name = next_num + "_world_" + slug + ".sql";
+        html << "<div class=\"modal-box\" style=\"width:540dp;\" data-action=\"stop-prop\">"
+             << "<div class=\"modal-header\"><div class=\"modal-title\"><span class=\"badge badge-cyan\">SQL</span><span>" << EscapeXml(T("exportUpdateTitle")) << "</span></div>"
+             << "<button class=\"btn-ghost\" data-action=\"close-modal\">X</button></div>"
+             << "<div class=\"modal-body\">"
+             << "<div class=\"field-cell\" style=\"margin-right:0;margin-bottom:10dp;\"><div class=\"field-label\">" << EscapeXml(T("updatesDir")) << "</div>"
+             << "<input type=\"text\" class=\"text\" style=\"width:100%;\" data-input=\"exp-dir\" value=\"" << EscapeXml(settings_.heroncore_updates_dir) << "\" /></div>"
+             << "<div class=\"field-cell\" style=\"margin-right:0;margin-bottom:10dp;\"><div class=\"field-label\">" << EscapeXml(T("fileSlug")) << "</div>"
+             << "<input type=\"text\" class=\"text\" style=\"width:100%;\" data-input=\"exp-slug\" value=\"" << EscapeXml(export_slug_) << "\" /></div>"
+             << "<div class=\"field-cell\" style=\"margin-right:0;margin-bottom:10dp;\"><div class=\"field-label\">" << EscapeXml(T("headerDesc")) << "</div>"
+             << "<input type=\"text\" class=\"text\" style=\"width:100%;\" data-input=\"exp-title\" placeholder=\"e.g. Gilneas phase_definitions &amp; quest gates\" value=\"" << EscapeXml(export_title_) << "\" /></div>"
+             << "<div style=\"display:flex;flex-direction:row;margin-bottom:10dp;\">"
+             << "<button class=\"btn-" << (export_clear_phase_area_ ? "cyan" : "ghost") << "\" style=\"flex:1;margin-right:6dp;\" data-action=\"toggle-exp-clear-pa\">"
+             << EscapeXml(T("clearPhaseAreaOpt")) << ": " << (export_clear_phase_area_ ? "ON" : "OFF") << "</button>"
+             << "<button class=\"btn-" << (export_include_phase_name_ ? "cyan" : "ghost") << "\" style=\"flex:1;\" data-action=\"toggle-exp-pn\">"
+             << EscapeXml(T("includePhaseNameOpt")) << ": " << (export_include_phase_name_ ? "ON" : "OFF") << "</button>"
+             << "</div>"
+             << "<div class=\"msg-banner success\">Output file: <b>" << EscapeXml(preview_name) << "</b></div>"
+             << "</div><div class=\"modal-footer\">"
+             << "<button class=\"btn-ghost\" data-action=\"close-modal\">" << EscapeXml(T("cancel")) << "</button>"
+             << "<button class=\"btn-primary\" data-action=\"confirm-export-update\">" << EscapeXml(T("writeUpdateFile")) << "</button>"
              << "</div></div>";
     }
 
@@ -865,6 +916,17 @@ void PhaserController::HandleClick(Rml::Element* target) {
     if (action == "load-db") { LoadFromDbForActiveModule(); return; }
     if (action == "copy-sql") { CopySqlToClipboard(); return; }
     if (action == "export-sql") { ExportSqlToFile(); return; }
+    if (action == "open-export-update") {
+        if (export_title_.empty()) {
+            export_title_ = "HeronCore World Phasing Update";
+        }
+        active_modal_ = ModalType::ExportUpdate;
+        RenderModal();
+        return;
+    }
+    if (action == "toggle-exp-clear-pa") { export_clear_phase_area_ = !export_clear_phase_area_; RenderModal(); if (active_module_ == Module::SqlStudio) RenderSqlStudio(); return; }
+    if (action == "toggle-exp-pn") { export_include_phase_name_ = !export_include_phase_name_; RenderModal(); if (active_module_ == Module::SqlStudio) RenderSqlStudio(); return; }
+    if (action == "confirm-export-update") { WriteHeronCoreUpdateFile(); return; }
     if (action == "ask-run-sql") {
         if (!connected_) { ShowToast(T("notConnected"), "error"); return; }
         active_modal_ = ModalType::ConfirmRun;
@@ -928,6 +990,10 @@ void PhaserController::HandleClick(Rml::Element* target) {
         const auto& pd = phase_defs_[idx];
         conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, 0, 8, 0, 0, 0, 0, false, 0, "", "Phase condition"});
         RenderAll();
+        return;
+    }
+    if (action == "quick-gate" && idx < phase_defs_.size()) {
+        AddQuickGate(idx, el->GetAttribute<Rml::String>("data-gate", ""));
         return;
     }
     if (action == "open-pd-flags" && idx < phase_defs_.size()) {
@@ -1018,6 +1084,9 @@ void PhaserController::HandleInputChange(Rml::Element* target, bool from_enter) 
     if (input_id == "db-user") { modal_db_.user = val; return; }
     if (input_id == "db-pass") { modal_db_.password = val; return; }
     if (input_id == "db-name") { modal_db_.database = val; return; }
+    if (input_id == "exp-dir") { settings_.heroncore_updates_dir = val; storage_.SaveSettings(settings_); RenderModal(); return; }
+    if (input_id == "exp-slug") { export_slug_ = val; RenderModal(); return; }
+    if (input_id == "exp-title") { export_title_ = val; return; }
 
     size_t idx = static_cast<size_t>(ParseInt(el->GetAttribute<Rml::String>("data-idx", "0")));
     if (input_id == "pd-zone" && idx < phase_defs_.size()) {
@@ -1204,9 +1273,28 @@ void PhaserController::ConvertAreaToPhaseDef(size_t area_idx) {
     ShowToast("Converted phase_area to conditional phase_definitions", "success");
 }
 
+void PhaserController::AddQuickGate(size_t pd_idx, const std::string& kind) {
+    if (pd_idx >= phase_defs_.size()) return;
+    const auto& pd = phase_defs_[pd_idx];
+    std::string pfx = "Zone " + std::to_string(pd.zone_id) + " Phase " + pd.phase_id + " - ";
+    if (kind == "before_quest") {
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, 0, 14, 0, 50000, 0, 0, false, 0, "", pfx + "Quest No Status"});
+    } else if (kind == "active_quest") {
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, 0, 9, 0, 50000, 0, 0, false, 0, "", pfx + "Quest Active"});
+    } else if (kind == "after_quest") {
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, 0, 8, 0, 50000, 0, 0, false, 0, "", pfx + "Quest Rewarded"});
+    } else if (kind == "quest_window") {
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, 0, 8, 0, 50000, 0, 0, false, 0, "", pfx + "Start Quest Rewarded"});
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, 0, 8, 0, 50001, 0, 0, true,  0, "", pfx + "End Quest Not Rewarded"});
+    } else if (kind == "aura") {
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, 0, 1, 0, 100000, 0, 0, false, 0, "", pfx + "Has Aura"});
+    }
+    RenderAll();
+}
+
 void PhaserController::RunGeneratedSqlOnDb() {
     if (!connected_) { ShowToast(T("notConnected"), "error"); return; }
-    PhaseWorkspaceData ws{phase_defs_, phase_areas_, phase_names_, terrain_swaps_, terrain_worldmaps_, spell_phases_, conditions_, spawn_batches_, settings_.create_phase_name_table};
+    auto ws = BuildWorkspaceData();
     std::string sql = GenerateFullPhasingSQL(ws, false);
     exec_busy_ = true;
     active_module_ = Module::SqlStudio;
@@ -1225,7 +1313,7 @@ void PhaserController::RunGeneratedSqlOnDb() {
 }
 
 void PhaserController::ExportSqlToFile() {
-    PhaseWorkspaceData ws{phase_defs_, phase_areas_, phase_names_, terrain_swaps_, terrain_worldmaps_, spell_phases_, conditions_, spawn_batches_, settings_.create_phase_name_table};
+    auto ws = BuildWorkspaceData();
     std::string sql = GenerateFullPhasingSQL(ws, true);
     if (SplitSqlStatements(sql).empty()) { ShowToast("Nothing to export", "error"); return; }
     std::string path = SaveFileDialogSql("heroncore_phasing.sql");
@@ -1235,8 +1323,31 @@ void PhaserController::ExportSqlToFile() {
     else ShowToast(err, "error");
 }
 
+void PhaserController::WriteHeronCoreUpdateFile() {
+    auto ws = BuildWorkspaceData();
+    std::string sql = GenerateFullPhasingSQL(ws, true);
+    if (SplitSqlStatements(sql).empty()) { ShowToast("Nothing to export", "error"); return; }
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path dir(settings_.heroncore_updates_dir);
+    if (!fs::exists(dir, ec)) {
+        fs::create_directories(dir, ec);
+    }
+    std::string next_num = DetectNextHeronCoreUpdateNumber(settings_.heroncore_updates_dir);
+    std::string filename = next_num + "_world_" + SanitizeUpdateSlug(export_slug_) + ".sql";
+    std::string full_path = (dir / filename).string();
+    std::string err;
+    if (WriteTextFileUtf8(full_path, sql, err)) {
+        active_modal_ = ModalType::None;
+        RenderModal();
+        ShowToast("Saved update -> " + filename, "success");
+    } else {
+        ShowToast(err, "error");
+    }
+}
+
 void PhaserController::CopySqlToClipboard() {
-    PhaseWorkspaceData ws{phase_defs_, phase_areas_, phase_names_, terrain_swaps_, terrain_worldmaps_, spell_phases_, conditions_, spawn_batches_, settings_.create_phase_name_table};
+    auto ws = BuildWorkspaceData();
     std::string sql = GenerateFullPhasingSQL(ws, true);
     if (SetClipboardTextUtf8(sql)) ShowToast(T("copied"), "success");
 }
@@ -1249,7 +1360,7 @@ void PhaserController::RunSmokeExercise() {
     RenderAll();
     settings_.theme = Theme::Light;
     ApplyBodyThemeClass();
-    active_modal_ = ModalType::Db;
+    active_modal_ = ModalType::ExportUpdate;
     RenderAll();
 }
 

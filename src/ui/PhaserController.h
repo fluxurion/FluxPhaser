@@ -43,7 +43,7 @@ public:
 
 private:
     enum class Module { PhaseDefs = 0, PhaseArea = 1, Terrain = 2, PhaseNames = 3, Spawns = 4, Templates = 5, SqlStudio = 6 };
-    enum class ModalType { None, Db, ConfirmRun };
+    enum class ModalType { None, Db, ConfirmRun, ExportUpdate };
     enum class PopupType { None, ConditionSelect, FlagsSelect };
 
     struct DomListener;
@@ -77,10 +77,13 @@ private:
     void LoadFromDbForActiveModule();
     void ApplyPreset(const std::string& preset_id, bool append);
     void ConvertAreaToPhaseDef(size_t area_idx);
+    void AddQuickGate(size_t pd_idx, const std::string& kind);
     void RunGeneratedSqlOnDb();
     void ExportSqlToFile();
+    void WriteHeronCoreUpdateFile();
     void CopySqlToClipboard();
     void RunAsyncDb(std::function<std::function<void()>()> work);
+    struct PhaseWorkspaceData BuildWorkspaceData() const;
 
     Rml::Context* context_ = nullptr;
     Rml::ElementDocument* doc_ = nullptr;
@@ -109,6 +112,12 @@ private:
     SqlExecResult last_exec_;
     bool has_exec_result_ = false;
     bool exec_busy_ = false;
+
+    // Export Update modal state
+    std::string export_slug_ = "phasing_update";
+    std::string export_title_;
+    bool export_clear_phase_area_ = false;
+    bool export_include_phase_name_ = false;
 
     // Modals & Popups
     ModalType active_modal_ = ModalType::None;

@@ -68,6 +68,14 @@ const std::unordered_map<std::string, std::string>& GetEnMap() {
         {"whitelistOk", "HeronCore Whitelist OK"},
         {"whitelistWarn", "Not in PhaseDef Whitelist!"},
         {"notConnected", "Not connected to database. Connect first or export SQL."},
+        {"exportUpdate", "Export Update"},
+        {"exportUpdateTitle", "Export HeronCore World SQL Update"},
+        {"updatesDir", "HeronCore Updates Directory"},
+        {"fileSlug", "Update File Slug"},
+        {"headerDesc", "SQL Header Comment"},
+        {"clearPhaseAreaOpt", "Clear phase_area for these zoneIds"},
+        {"includePhaseNameOpt", "Include phase_name table SQL"},
+        {"writeUpdateFile", "Write Update File"},
     };
     return m;
 }
@@ -135,6 +143,14 @@ const std::unordered_map<std::string, std::string>& GetHuMap() {
         {"whitelistOk", "HeronCore Whitelist OK"},
         {"whitelistWarn", "Nincs a PhaseDef Whitelistben!"},
         {"notConnected", "Nincs adatbázis kapcsolat. Csatlakozz először vagy exportálj SQL-be."},
+        {"exportUpdate", "Export Update"},
+        {"exportUpdateTitle", "HeronCore World SQL Update Exportálása"},
+        {"updatesDir", "HeronCore Updates Mappa"},
+        {"fileSlug", "Fájlnév azonosító (slug)"},
+        {"headerDesc", "SQL fejléc megjegyzés"},
+        {"clearPhaseAreaOpt", "phase_area törlése ezekhez a zónákhoz"},
+        {"includePhaseNameOpt", "phase_name SQL beillesztése"},
+        {"writeUpdateFile", "Update Fájl Mentése"},
     };
     return m;
 }

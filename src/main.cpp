@@ -22,6 +22,9 @@ int RunSelfTests() {
 
     PhaseWorkspaceData ws;
     ws.phase_names.push_back({2407, "Quest Stage Phase"});
+    ws.include_phase_name_sql = true;
+    ws.clear_phase_area_for_zones = true;
+    ws.update_title = "Gilneas - test phase update";
     ws.phase_defs.push_back({8490, 1, 0, "2407", 0, 0, 0, 0x01, "Zone phase test"});
     ws.phase_areas.push_back({8717, 169, "Default area phase", true});
     ws.terrain_swaps.push_back({1643, 1945, "Kul Tiras swap"});
@@ -33,20 +36,23 @@ int RunSelfTests() {
 
     std::string sql = GenerateFullPhasingSQL(ws, true);
     if (sql.find("`phase_definitions`") == std::string::npos) return 20;
-    if (sql.find("`phase_area`") == std::string::npos) return 21;
-    if (sql.find("`phase_name`") == std::string::npos) return 22;
-    if (sql.find("`disables`") == std::string::npos) return 23;
-    if (sql.find("`terrain_swap_defaults`") == std::string::npos) return 24;
-    if (sql.find("`terrain_worldmap`") == std::string::npos) return 25;
-    if (sql.find("`spell_phase`") == std::string::npos) return 26;
-    if (sql.find("UPDATE `creature` SET `PhaseId` = '2407'") == std::string::npos) return 27;
-    if (sql.find("`SourceTypeOrReferenceId` = 23") == std::string::npos) return 28;
-    if (sql.find("`SourceTypeOrReferenceId` = 35") == std::string::npos) return 29;
+    if (sql.find("DELETE FROM `phase_definitions` WHERE `zoneId` IN (8490);") == std::string::npos) return 21;
+    if (sql.find("DELETE FROM `phase_area` WHERE `AreaId` IN (8490, 8717);") == std::string::npos) return 22;
+    if (sql.find("`phase_name`") == std::string::npos) return 23;
+    if (sql.find("`disables`") == std::string::npos) return 24;
+    if (sql.find("`terrain_swap_defaults`") == std::string::npos) return 25;
+    if (sql.find("`terrain_worldmap`") == std::string::npos) return 26;
+    if (sql.find("`spell_phase`") == std::string::npos) return 27;
+    if (sql.find("UPDATE `creature` SET `PhaseId` = '2407'") == std::string::npos) return 28;
+    if (sql.find("DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId` = 23 AND `SourceGroup` IN (8490);") == std::string::npos) return 29;
 
     auto stmts = SplitSqlStatements(sql);
     if (stmts.size() < 14) return 30;
     if (HighlightSqlToRml(sql).find("sql-kw") == std::string::npos) return 31;
     if (Tr(Lang::Hu, "navPhaseDefs").empty()) return 32;
+    if (SanitizeUpdateSlug("Gilneas Zone Phases!") != "gilneas_zone_phases") return 33;
+    std::string next_upd = DetectNextHeronCoreUpdateNumber("E:/heroncore/sql/updates/world");
+    if (next_upd.size() != 4) return 34;
 
     std::cout << "All FluxPhaser self-tests PASSED! (" << stmts.size() << " SQL statements)" << std::endl;
     return 0;

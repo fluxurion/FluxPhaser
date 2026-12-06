@@ -48,6 +48,7 @@ AppSettings Storage::LoadSettings() const {
     s.theme = (j.value("theme", std::string("dark")) == "light") ? Theme::Light : Theme::Dark;
     s.has_saved_db = j.value("has_saved_db", false);
     s.create_phase_name_table = j.value("create_phase_name_table", true);
+    s.heroncore_updates_dir = j.value("heroncore_updates_dir", std::string("E:/heroncore/sql/updates/world"));
     if (j.contains("db") && j["db"].is_object()) {
         const auto& db = j["db"];
         s.db.host = db.value("host", std::string("127.0.0.1"));
@@ -65,6 +66,7 @@ void Storage::SaveSettings(const AppSettings& s) const {
         {"theme", s.theme == Theme::Light ? "light" : "dark"},
         {"has_saved_db", s.has_saved_db},
         {"create_phase_name_table", s.create_phase_name_table},
+        {"heroncore_updates_dir", s.heroncore_updates_dir},
         {"db", {
             {"host", s.db.host},
             {"port", s.db.port},

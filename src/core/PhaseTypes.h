@@ -135,6 +135,7 @@ struct AppSettings {
     DbConfig db;
     bool has_saved_db = false;
     bool create_phase_name_table = true;
+    std::string heroncore_updates_dir = "E:/heroncore/sql/updates/world";
 };
 
 } // namespace phaser
