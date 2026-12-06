@@ -18,6 +18,7 @@ struct PhaseWorkspaceData {
     std::vector<SpellPhaseRow> spell_phases;
     std::vector<PhaseConditionRow> conditions;
     std::vector<SpawnPhaseBatch> spawn_batches;
+    std::vector<ZoneSpawnRow> zone_spawns;
     bool include_create_phase_name = true;
     bool include_phase_name_sql = false;
     bool clear_phase_area_for_zones = false;

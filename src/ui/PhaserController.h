@@ -73,12 +73,19 @@ private:
     std::string T(const std::string& key) const;
     std::string ResolvePhaseNamesList(const std::string& space_ids) const;
     std::string LookupPhaseName(uint32_t id) const;
+    uint32_t EffectiveActiveZoneId() const;
+    std::string GetActiveZoneSummaryText() const;
+    std::string BuildSidebarZoneListRml() const;
+    std::string BuildSpawnsListRml() const;
 
     void LoadFromDbForActiveModule();
     void RefreshZonesSummary();
     void LoadZoneFromDb(uint32_t zone_id);
+    void LoadZoneSpawnsFromDb(uint32_t zone_id);
     void AddPhaseToActiveZone();
     void DuplicatePhaseDef(size_t pd_idx);
+    void AddNewZoneSpawn(bool is_gameobject, const std::string& phase_id);
+    void DuplicateZoneSpawn(size_t idx);
     void ApplyPreset(const std::string& preset_id, bool append);
     void ConvertAreaToPhaseDef(size_t area_idx);
     void AddQuickGate(size_t pd_idx, const std::string& kind);
@@ -109,14 +116,20 @@ private:
     std::vector<SpellPhaseRow> spell_phases_;
     std::vector<PhaseConditionRow> conditions_;
     std::vector<SpawnPhaseBatch> spawn_batches_;
+    std::vector<ZoneSpawnRow> zone_spawns_;
 
     std::string db_filter_;
+    std::string sidebar_zone_filter_;
     uint32_t active_zone_id_ = 0;
     std::string zone_input_str_;
     std::string phase_list_filter_;
     std::vector<ZonePhaseSummary> db_zones_;
     std::string zone_picker_filter_;
     bool zones_loading_ = false;
+    bool spawns_loading_ = false;
+    std::string spawn_type_filter_ = "all";
+    std::string spawn_phase_filter_;
+    std::string spawn_search_filter_;
     std::set<uint64_t> expanded_phase_defs_;
     bool phase_name_table_exists_ = false;
     SqlExecResult last_exec_;

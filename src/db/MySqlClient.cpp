@@ -28,6 +28,10 @@ uint64_t SafeU64(const char* p) {
     return p ? std::strtoull(p, nullptr, 10) : 0;
 }
 
+float SafeF32(const char* p) {
+    return p ? std::strtof(p, nullptr) : 0.0f;
+}
+
 bool IsDigits(const std::string& s) {
     if (s.empty()) return false;
     for (char c : s) {
@@ -346,6 +350,97 @@ bool MySqlClient::LoadZoneExact(
             mysql_free_result(ares);
         }
     }
+    return true;
+}
+
+bool MySqlClient::LoadZoneSpawns(
+    uint32_t zone_id,
+    const std::vector<uint32_t>& phase_ids,
+    std::vector<ZoneSpawnRow>& out_spawns,
+    std::string& out_error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!conn_) { out_error = "Not connected to database"; return false; }
+    out_spawns.clear();
+
+    std::unordered_set<uint32_t> unique_pids;
+    std::vector<uint32_t> pids;
+    for (uint32_t pid : phase_ids) {
+        if (pid == 0 || pid == 169) continue;
+        if (unique_pids.insert(pid).second) {
+            pids.push_back(pid);
+            if (pids.size() >= 20) break;
+        }
+    }
+    if (zone_id == 0 && pids.empty()) {
+        return true;
+    }
+
+    auto build_where = [&](const char* alias) {
+        std::ostringstream w;
+        bool has = false;
+        if (zone_id > 0) {
+            w << "(" << alias << ".zoneId = " << zone_id << " OR " << alias << ".areaId = " << zone_id << ")";
+            has = true;
+        }
+        for (uint32_t pid : pids) {
+            if (has) w << " OR ";
+            w << "FIND_IN_SET('" << pid << "', REPLACE(COALESCE(" << alias << ".PhaseId, ''), ' ', ',')) > 0";
+            has = true;
+        }
+        return w.str();
+    };
+
+    auto run_spawn_query = [&](bool is_go, const std::string& q) -> bool {
+        if (mysql_real_query(conn_, q.c_str(), static_cast<unsigned long>(q.size())) != 0) {
+            out_error = std::string("Spawn query failed: ") + mysql_error(conn_);
+            return false;
+        }
+        MYSQL_RES* res = mysql_store_result(conn_);
+        if (!res) {
+            out_error = mysql_error(conn_);
+            return false;
+        }
+        MYSQL_ROW row;
+        while ((row = mysql_fetch_row(res)) != nullptr) {
+            unsigned long* lens = mysql_fetch_lengths(res);
+            ZoneSpawnRow s;
+            s.is_gameobject = is_go;
+            s.guid = SafeU64(row[0]);
+            s.entry = SafeU32(row[1]);
+            s.name = SafeStr(row[2], lens ? lens[2] : 0);
+            s.map = static_cast<uint16_t>(SafeU32(row[3]));
+            s.zone_id = SafeU32(row[4]);
+            s.area_id = SafeU32(row[5]);
+            s.phase_mask = SafeU32(row[6]);
+            s.phase_id = SafeStr(row[7], lens ? lens[7] : 0);
+            if (s.phase_id.empty()) s.phase_id = "169";
+            s.orig_phase_id = s.phase_id;
+            s.orig_phase_mask = s.phase_mask;
+            s.pos_x = SafeF32(row[8]);
+            s.pos_y = SafeF32(row[9]);
+            s.pos_z = SafeF32(row[10]);
+            s.orientation = SafeF32(row[11]);
+            s.spawn_time = static_cast<int32_t>(SafeI64(row[12]));
+            out_spawns.push_back(std::move(s));
+        }
+        mysql_free_result(res);
+        return true;
+    };
+
+    std::string cq =
+        "SELECT c.guid, c.id, COALESCE(ct.Name1, ''), c.map, c.zoneId, c.areaId, "
+        "c.phaseMask, COALESCE(c.PhaseId, ''), c.position_x, c.position_y, c.position_z, c.orientation, c.spawntimesecs "
+        "FROM creature c LEFT JOIN creature_template_wdb ct ON ct.Entry = c.id "
+        "WHERE (" + build_where("c") + ") ORDER BY c.PhaseId, c.id, c.guid LIMIT 300";
+    if (!run_spawn_query(false, cq)) return false;
+
+    std::string gq =
+        "SELECT g.guid, g.id, COALESCE(gt.name, ''), g.map, g.zoneId, g.areaId, "
+        "g.phaseMask, COALESCE(g.PhaseId, ''), g.position_x, g.position_y, g.position_z, g.orientation, g.spawntimesecs "
+        "FROM gameobject g LEFT JOIN gameobject_template gt ON gt.entry = g.id "
+        "WHERE (" + build_where("g") + ") ORDER BY g.PhaseId, g.id, g.guid LIMIT 300";
+    if (!run_spawn_query(true, gq)) return false;
+
     return true;
 }
 

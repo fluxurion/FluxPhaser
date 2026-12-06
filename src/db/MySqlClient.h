@@ -47,6 +47,12 @@ public:
         std::vector<PhaseAreaRow>& out_areas,
         std::string& out_error);
 
+    bool LoadZoneSpawns(
+        uint32_t zone_id,
+        const std::vector<uint32_t>& phase_ids,
+        std::vector<ZoneSpawnRow>& out_spawns,
+        std::string& out_error);
+
     bool LoadPhaseAreas(
         const std::string& filter,
         std::vector<PhaseAreaRow>& out_areas,

@@ -308,6 +308,54 @@ std::string GenerateFullPhasingSQL(const PhaseWorkspaceData& data, bool include_
         }
     }
 
+    // Section 10: Zone NPC & GameObject spawn phase changes
+    std::vector<const ZoneSpawnRow*> changed_spawns;
+    for (const auto& zs : data.zone_spawns) {
+        if (zs.is_new || zs.dirty || zs.marked_delete) {
+            changed_spawns.push_back(&zs);
+        }
+    }
+    if (!changed_spawns.empty()) {
+        if (has_spawns) oss << "\n";
+        oss << "-- Zone NPC & GameObject spawn phase changes.\n";
+        auto fmt_coord = [](float v) -> std::string {
+            std::ostringstream cs;
+            cs << std::fixed << std::setprecision(4) << v;
+            return cs.str();
+        };
+        for (const auto* s : changed_spawns) {
+            const char* tbl = s->is_gameobject ? "gameobject" : "creature";
+            if (s->marked_delete) {
+                oss << "DELETE FROM `" << tbl << "` WHERE `guid` = " << s->guid << ";";
+                if (!s->name.empty()) oss << " -- " << s->name << " (Entry " << s->entry << ")";
+                oss << "\n";
+            } else if (s->is_new) {
+                oss << "DELETE FROM `" << tbl << "` WHERE `guid` = " << s->guid << ";\n";
+                if (!s->is_gameobject) {
+                    oss << "INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnMask`, `phaseMask`, `PhaseId`, "
+                        << "`position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`) VALUES ("
+                        << s->guid << ", " << s->entry << ", " << s->map << ", " << s->zone_id << ", " << s->area_id
+                        << ", 1, " << s->phase_mask << ", '" << EscapeSqlString(s->phase_id) << "', "
+                        << fmt_coord(s->pos_x) << ", " << fmt_coord(s->pos_y) << ", " << fmt_coord(s->pos_z) << ", "
+                        << fmt_coord(s->orientation) << ", " << s->spawn_time << ");\n";
+                } else {
+                    oss << "INSERT INTO `gameobject` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnMask`, `phaseMask`, `PhaseId`, "
+                        << "`position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `animprogress`, `state`) VALUES ("
+                        << s->guid << ", " << s->entry << ", " << s->map << ", " << s->zone_id << ", " << s->area_id
+                        << ", 1, " << s->phase_mask << ", '" << EscapeSqlString(s->phase_id) << "', "
+                        << fmt_coord(s->pos_x) << ", " << fmt_coord(s->pos_y) << ", " << fmt_coord(s->pos_z) << ", "
+                        << fmt_coord(s->orientation) << ", " << s->spawn_time << ", 255, 1);\n";
+                }
+            } else if (s->dirty) {
+                oss << "UPDATE `" << tbl << "` SET `PhaseId` = '" << EscapeSqlString(s->phase_id)
+                    << "', `phaseMask` = " << s->phase_mask << " WHERE `guid` = " << s->guid << ";";
+                if (!s->name.empty()) oss << " -- " << s->name << " (Entry " << s->entry << ")";
+                oss << "\n";
+            }
+        }
+        oss << "\n";
+    }
+
     return oss.str();
 }
 

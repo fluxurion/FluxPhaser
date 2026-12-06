@@ -14,7 +14,10 @@
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
+#include <iomanip>
+#include <map>
 #include <sstream>
+#include <unordered_set>
 
 namespace phaser {
 
@@ -37,6 +40,20 @@ uint32_t ParseU32(const std::string& s, uint32_t def = 0) {
     char* end = nullptr;
     unsigned long v = std::strtoul(s.c_str(), &end, 10);
     return (end == s.c_str()) ? def : static_cast<uint32_t>(v);
+}
+
+uint64_t ParseU64(const std::string& s, uint64_t def = 0) {
+    if (s.empty()) return def;
+    char* end = nullptr;
+    unsigned long long v = std::strtoull(s.c_str(), &end, 10);
+    return (end == s.c_str()) ? def : static_cast<uint64_t>(v);
+}
+
+float ParseFloat(const std::string& s, float def = 0.0f) {
+    if (s.empty()) return def;
+    char* end = nullptr;
+    float v = std::strtof(s.c_str(), &end);
+    return (end == s.c_str()) ? def : v;
 }
 
 Rml::Element* FindAncestorWithAttr(Rml::Element* el, const char* attr, Rml::String& out_val) {
@@ -180,6 +197,80 @@ std::string PhaserController::ResolvePhaseNamesList(const std::string& space_ids
     return out;
 }
 
+uint32_t PhaserController::EffectiveActiveZoneId() const {
+    if (active_zone_id_ > 0) return active_zone_id_;
+    if (!phase_defs_.empty()) {
+        uint32_t z = phase_defs_[0].zone_id;
+        if (z > 0) {
+            bool same = true;
+            for (const auto& pd : phase_defs_) {
+                if (pd.zone_id != z) { same = false; break; }
+            }
+            if (same) return z;
+        }
+    }
+    return 0;
+}
+
+std::string PhaserController::GetActiveZoneSummaryText() const {
+    uint32_t z = EffectiveActiveZoneId();
+    if (z == 0) return "";
+    std::string raw;
+    for (const auto& dz : db_zones_) {
+        if (dz.zone_id == z && !dz.sample_comment.empty()) {
+            raw = dz.sample_comment;
+            break;
+        }
+    }
+    if (raw.empty()) {
+        for (const auto& pd : phase_defs_) {
+            if (pd.zone_id == z && !pd.comment.empty()) {
+                raw = pd.comment;
+                break;
+            }
+        }
+    }
+    if (raw.size() > 34) raw = raw.substr(0, 31) + "...";
+    return raw;
+}
+
+std::string PhaserController::BuildSidebarZoneListRml() const {
+    std::ostringstream html;
+    if (db_zones_.empty()) {
+        if (!connected_) {
+            html << "<div style=\"font-size:11dp;color:#7d8590;padding:4dp;\">Connect to browse all DB zones.</div>";
+        } else if (zones_loading_) {
+            html << "<div style=\"font-size:11dp;color:#56d4dd;padding:4dp;\">Loading zones from DB...</div>";
+        } else {
+            html << "<button class=\"btn-ghost\" style=\"width:100%;\" data-action=\"refresh-zones\">Fetch DB Zones</button>";
+        }
+        return html.str();
+    }
+
+    std::string q = ToLower(sidebar_zone_filter_);
+    uint32_t eff_z = EffectiveActiveZoneId();
+    int shown = 0;
+    for (const auto& z : db_zones_) {
+        if (!q.empty()) {
+            std::string hay = ToLower(std::to_string(z.zone_id) + " " + z.sample_phases + " " + z.sample_comment);
+            if (hay.find(q) == std::string::npos) continue;
+        }
+        if (shown >= 45) break;
+        ++shown;
+        bool is_act = (eff_z > 0 && z.zone_id == eff_z);
+        std::string cmt = z.sample_comment;
+        if (cmt.size() > 20) cmt = cmt.substr(0, 17) + "...";
+        html << "<button class=\"sidebar-zone-item" << (is_act ? " active" : "") << "\" data-action=\"pick-zone\" data-zone=\"" << z.zone_id << "\">"
+             << "<span><b>" << z.zone_id << "</b>" << (cmt.empty() ? "" : (" " + EscapeXml(cmt))) << "</span>"
+             << "<span class=\"badge badge-cyan\">" << z.phase_count << "</span>"
+             << "</button>";
+    }
+    if (shown == 0) {
+        html << "<div style=\"font-size:11dp;color:#7d8590;padding:4dp;\">No matching zones.</div>";
+    }
+    return html.str();
+}
+
 void PhaserController::RenderAll() {
     RenderSidebar();
     RenderTopbar();
@@ -204,16 +295,36 @@ void PhaserController::RenderSidebar() {
          << (settings_.lang == Lang::En ? "EN" : "HU") << "</button>"
          << "</div></div>";
 
-    html << "<div class=\"sidebar-section\">"
+    html << "<div class=\"sidebar-section\" style=\"margin-bottom:10dp;\">"
          << "<div class=\"section-title\">" << EscapeXml(T("database")) << "</div>"
          << "<button class=\"db-status-btn" << (connected_ ? " connected" : "") << "\" data-action=\"open-db\">"
          << "<span class=\"db-dot" << (connected_ ? " connected" : "") << "\"></span>"
          << "<span>" << EscapeXml(connected_ ? (T("connected") + " (" + settings_.db.database + ")") : T("disconnected")) << "</span>"
          << "</button>"
-         << "<div class=\"field-label\" style=\"margin-top:4dp;\">Filter (Zone / Area / Phase ID)</div>"
-         << "<input type=\"text\" class=\"text\" style=\"width:100%;margin-bottom:6dp;\" data-input=\"db-filter\" placeholder=\"Zone / Area / Phase ID...\" value=\""
-         << EscapeXml(db_filter_) << "\" />"
-         << "<button class=\"btn-primary\" style=\"width:100%;\" data-action=\"load-db\">" << EscapeXml(T("loadFromDb")) << "</button>"
+         << "<button class=\"btn-ghost\" style=\"width:100%;\" data-action=\"load-db\">" << EscapeXml(T("loadFromDb")) << "</button>"
+         << "</div>";
+
+    uint32_t eff_z = EffectiveActiveZoneId();
+    std::string zsum = GetActiveZoneSummaryText();
+    html << "<div class=\"active-zone-card\">"
+         << "<div class=\"section-title\" style=\"margin-bottom:3dp;\">" << EscapeXml(T("activeZone")) << "</div>"
+         << "<div class=\"active-zone-title\">"
+         << (eff_z > 0 ? ("Zone " + std::to_string(eff_z)) : EscapeXml(T("noZoneSelected")))
+         << "</div>"
+         << "<div class=\"active-zone-sub\">"
+         << (!zsum.empty() ? EscapeXml(zsum) : (std::to_string(phase_defs_.size()) + " phases | " + std::to_string(zone_spawns_.size()) + " spawns"))
+         << "</div>"
+         << "<div class=\"active-zone-actions\">"
+         << "<button class=\"btn-cyan\" data-action=\"open-zone-browser\">" << EscapeXml(T("switchZone")) << "</button>"
+         << "<button class=\"btn-primary\" data-action=\"add-phase-to-zone\">+ Phase</button>"
+         << "<button class=\"btn-ghost\" data-action=\"nav\" data-mod=\"" << static_cast<int>(Module::Spawns) << "\">Spawns</button>"
+         << "</div></div>";
+
+    html << "<div class=\"field-label\">" << EscapeXml(T("sidebarZoneFilter")) << "</div>"
+         << "<input type=\"text\" class=\"text\" style=\"width:100%;margin-bottom:5dp;\" data-input=\"sb-zone-filter\" value=\""
+         << EscapeXml(sidebar_zone_filter_) << "\" />"
+         << "<div id=\"sb-zone-list\" class=\"sidebar-zone-list\">"
+         << BuildSidebarZoneListRml()
          << "</div>";
 
     auto nav_btn = [&](Module m, const std::string& label, size_t cnt, const char* badge_cls = "badge-cyan") {
@@ -232,7 +343,7 @@ void PhaserController::RenderSidebar() {
     nav_btn(Module::PhaseArea, T("navPhaseArea"), phase_areas_.size(), "badge-green");
     nav_btn(Module::Terrain, T("navTerrain"), terrain_swaps_.size() + terrain_worldmaps_.size(), "badge-orange");
     nav_btn(Module::PhaseNames, T("navPhaseNames"), phase_names_.size(), "badge-blue");
-    nav_btn(Module::Spawns, T("navSpawns"), spell_phases_.size(), "badge-purple");
+    nav_btn(Module::Spawns, T("navSpawns"), zone_spawns_.size() + spawn_batches_.size() + spell_phases_.size(), "badge-purple");
     nav_btn(Module::Templates, T("navTemplates"), GetPhasePresets().size(), "badge-cyan");
     nav_btn(Module::SqlStudio, T("navSqlStudio"), 0);
     html << "</div>";
@@ -254,6 +365,7 @@ PhaseWorkspaceData PhaserController::BuildWorkspaceData() const {
     ws.spell_phases = spell_phases_;
     ws.conditions = conditions_;
     ws.spawn_batches = spawn_batches_;
+    ws.zone_spawns = zone_spawns_;
     ws.include_create_phase_name = settings_.create_phase_name_table;
     ws.include_phase_name_sql = export_include_phase_name_;
     ws.clear_phase_area_for_zones = export_clear_phase_area_;
@@ -270,11 +382,19 @@ void PhaserController::RenderTopbar() {
     std::string sql = GenerateFullPhasingSQL(ws, false);
     auto stmts = SplitSqlStatements(sql);
     bool fs = is_fullscreen_ ? is_fullscreen_() : false;
+    uint32_t eff_z = EffectiveActiveZoneId();
+    std::string zsum = GetActiveZoneSummaryText();
 
     std::ostringstream html;
     html << "<div class=\"topbar-left\">"
+         << "<button class=\"zone-topbar-pill" << (eff_z == 0 ? " empty" : "") << "\" data-action=\"open-zone-browser\">"
+         << (eff_z > 0
+             ? (EscapeXml(T("activeZone")) + ": Zone " + std::to_string(eff_z) + (zsum.empty() ? "" : (" - " + EscapeXml(zsum))))
+             : (EscapeXml(T("noZoneSelected")) + " - " + EscapeXml(T("browseZones"))))
+         << "</button>"
          << "<span class=\"badge badge-cyan\">PhaseDefs: " << phase_defs_.size() << "</span>"
          << "<span class=\"badge badge-purple\">Conds: " << conditions_.size() << "</span>"
+         << "<span class=\"badge badge-blue\">Spawns: " << zone_spawns_.size() << "</span>"
          << "<span class=\"badge badge-green\">" << stmts.size() << " SQL stmts</span>"
          << "</div>"
          << "<div class=\"topbar-right\">"
@@ -377,8 +497,11 @@ void PhaserController::RenderPhaseDefs() {
             html << "<span style=\"font-size:11.5dp;color:#56d4dd;\">" << EscapeXml(resolved) << "</span>";
         }
         html << "</div>"
-             << "<div style=\"display:flex;flex-direction:row;\">"
-             << "<button class=\"btn-ghost\" style=\"margin-right:6dp;\" data-action=\"open-pd-flags\" data-idx=\"" << i << "\">Flags (" << static_cast<int>(pd.flags) << ")</button>"
+             << "<div style=\"display:flex;flex-direction:row;\">";
+        if (!pd.phase_id.empty()) {
+            html << "<button class=\"btn-cyan\" style=\"margin-right:6dp;\" data-action=\"jump-phase-spawns\" data-phase=\"" << EscapeXml(pd.phase_id) << "\">Spawns</button>";
+        }
+        html << "<button class=\"btn-ghost\" style=\"margin-right:6dp;\" data-action=\"open-pd-flags\" data-idx=\"" << i << "\">Flags (" << static_cast<int>(pd.flags) << ")</button>"
              << "<button class=\"btn-blue\" style=\"margin-right:6dp;\" data-action=\"dup-phasedef\" data-idx=\"" << i << "\">" << EscapeXml(T("duplicate")) << "</button>"
              << "<button class=\"btn-danger\" data-action=\"del-phasedef\" data-idx=\"" << i << "\">" << EscapeXml(T("delete")) << "</button>"
              << "</div></div>";
@@ -397,48 +520,99 @@ void PhaserController::RenderPhaseDefs() {
              << "<div class=\"field-cell\" style=\"flex:1;min-width:180dp;margin-right:0;\"><div class=\"field-label\">comment</div><input type=\"text\" class=\"text\" style=\"width:100%;\" data-input=\"pd-comment\" data-idx=\"" << i << "\" value=\"" << EscapeXml(pd.comment) << "\" /></div>"
              << "</div>";
 
-        // Matching conditions (SourceType=23, SourceGroup=zoneId, SourceEntry=entry)
+        // Matching conditions grouped by ElseGroup (AND within ElseGroup, OR between ElseGroups)
+        std::map<uint32_t, std::vector<size_t>> groups;
         for (size_t ci = 0; ci < conditions_.size(); ++ci) {
             const auto& c = conditions_[ci];
             if (c.source_type != 23 || c.source_group != pd.zone_id || c.source_entry != static_cast<int32_t>(pd.entry)) continue;
-            auto meta = GetConditionMeta(c.condition_type);
-            bool wl_ok = IsAllowedForPhaseDefinition(c.condition_type);
-            html << "<div class=\"glass-cond cond-box\">"
-                 << "<div class=\"cond-top\">"
-                 << "<div class=\"cond-top-left\">"
-                 << "<span class=\"badge badge-orange\">ElseGroup: " << c.else_group << "</span>"
-                 << "<button class=\"searchable-trigger\" style=\"min-width:240dp;\" data-action=\"open-cond-select\" data-idx=\"" << ci << "\" data-val=\"" << c.condition_type << "\">"
-                 << "<span>" << c.condition_type << ": " << EscapeXml(GetConditionLabel(c.condition_type)) << "</span><span>v</span></button>"
-                 << "<button class=\"btn-" << (c.negative ? "danger" : "ghost") << "\" data-action=\"toggle-cond-neg\" data-idx=\"" << ci << "\">" << (c.negative ? "NOT: ON" : "NOT: OFF") << "</button>"
-                 << "<span class=\"badge " << (wl_ok ? "badge-green" : "badge-red") << "\">" << EscapeXml(wl_ok ? T("whitelistOk") : T("whitelistWarn")) << "</span>"
-                 << "</div>"
-                 << "<button class=\"btn-danger\" data-action=\"del-cond\" data-idx=\"" << ci << "\">X</button>"
-                 << "</div>"
-                 << "<div class=\"grid-row\">"
-                 << "<div class=\"field-cell\"><div class=\"field-label\">ElseGroup</div><input type=\"text\" class=\"text\" style=\"width:75dp;\" data-input=\"c-else\" data-idx=\"" << ci << "\" value=\"" << c.else_group << "\" /></div>";
-            auto flbl = [&](const ConditionFieldMeta& fm, const char* fb) {
-                const std::string& s = (settings_.lang == Lang::Hu) ? fm.label_hu : fm.label_en;
-                return s.empty() ? std::string(fb) : s;
-            };
-            if (meta.has_value1) {
-                html << "<div class=\"field-cell\"><div class=\"field-label\">" << EscapeXml(flbl(meta.value1, "Value1")) << "</div>"
-                     << "<input type=\"text\" class=\"text\" style=\"width:110dp;\" data-input=\"c-v1\" data-idx=\"" << ci << "\" value=\"" << c.value1 << "\" /></div>";
+            groups[c.else_group].push_back(ci);
+        }
+
+        auto flbl = [&](const ConditionFieldMeta& fm, const char* fb) {
+            const std::string& s = (settings_.lang == Lang::Hu) ? fm.label_hu : fm.label_en;
+            return s.empty() ? std::string(fb) : s;
+        };
+
+        if (!groups.empty()) {
+            std::ostringstream expr;
+            bool first_g = true;
+            for (const auto& [eg, gidxs] : groups) {
+                (void)eg;
+                if (!first_g) expr << " OR ";
+                first_g = false;
+                bool paren = (groups.size() > 1 && gidxs.size() > 1);
+                if (paren) expr << "(";
+                for (size_t gi = 0; gi < gidxs.size(); ++gi) {
+                    if (gi > 0) expr << " AND ";
+                    expr << DescribeCondition(conditions_[gidxs[gi]]);
+                }
+                if (paren) expr << ")";
             }
-            if (meta.has_value2) {
-                html << "<div class=\"field-cell\"><div class=\"field-label\">" << EscapeXml(flbl(meta.value2, "Value2")) << "</div>"
-                     << "<input type=\"text\" class=\"text\" style=\"width:110dp;\" data-input=\"c-v2\" data-idx=\"" << ci << "\" value=\"" << c.value2 << "\" /></div>";
+            html << "<div class=\"logic-summary-bar\">"
+                 << "<span class=\"badge badge-cyan\" style=\"margin-right:8dp;\">LOGIC</span>"
+                 << "<span>" << EscapeXml(expr.str()) << "</span>"
+                 << "</div>";
+
+            bool first_box = true;
+            for (const auto& [eg, gidxs] : groups) {
+                if (!first_box) {
+                    html << "<div class=\"or-divider\">"
+                         << "<div class=\"or-line\"></div>"
+                         << "<span class=\"or-pill\">OR</span>"
+                         << "<div class=\"or-line\"></div>"
+                         << "</div>";
+                }
+                first_box = false;
+
+                html << "<div class=\"else-group-box\">"
+                     << "<div class=\"else-group-head\">"
+                     << "<div class=\"else-group-left\">"
+                     << "<span class=\"badge badge-orange\">ElseGroup #" << eg << "</span>"
+                     << "<span class=\"else-group-hint\">" << EscapeXml(T("andGroupHint")) << "</span>"
+                     << "</div>"
+                     << "<button class=\"btn-cyan\" data-action=\"add-pd-cond-group\" data-idx=\"" << i << "\" data-elsegroup=\"" << eg << "\">" << EscapeXml(T("addAndCond")) << "</button>"
+                     << "</div>";
+
+                for (size_t ci : gidxs) {
+                    const auto& c = conditions_[ci];
+                    auto meta = GetConditionMeta(c.condition_type);
+                    bool wl_ok = IsAllowedForPhaseDefinition(c.condition_type);
+                    html << "<div class=\"glass-cond cond-box\">"
+                         << "<div class=\"cond-top\">"
+                         << "<div class=\"cond-top-left\">"
+                         << "<span class=\"badge badge-orange\">ElseGroup: " << c.else_group << "</span>"
+                         << "<button class=\"searchable-trigger\" style=\"min-width:240dp;\" data-action=\"open-cond-select\" data-idx=\"" << ci << "\" data-val=\"" << c.condition_type << "\">"
+                         << "<span>" << c.condition_type << ": " << EscapeXml(GetConditionLabel(c.condition_type)) << "</span><span>v</span></button>"
+                         << "<button class=\"btn-" << (c.negative ? "danger" : "ghost") << "\" data-action=\"toggle-cond-neg\" data-idx=\"" << ci << "\">" << (c.negative ? "NOT: ON" : "NOT: OFF") << "</button>"
+                         << "<span class=\"badge " << (wl_ok ? "badge-green" : "badge-red") << "\">" << EscapeXml(wl_ok ? T("whitelistOk") : T("whitelistWarn")) << "</span>"
+                         << "</div>"
+                         << "<button class=\"btn-danger\" data-action=\"del-cond\" data-idx=\"" << ci << "\">X</button>"
+                         << "</div>"
+                         << "<div class=\"grid-row\">"
+                         << "<div class=\"field-cell\"><div class=\"field-label\">ElseGroup</div><input type=\"text\" class=\"text\" style=\"width:75dp;\" data-input=\"c-else\" data-idx=\"" << ci << "\" value=\"" << c.else_group << "\" /></div>";
+                    if (meta.has_value1) {
+                        html << "<div class=\"field-cell\"><div class=\"field-label\">" << EscapeXml(flbl(meta.value1, "Value1")) << "</div>"
+                             << "<input type=\"text\" class=\"text\" style=\"width:110dp;\" data-input=\"c-v1\" data-idx=\"" << ci << "\" value=\"" << c.value1 << "\" /></div>";
+                    }
+                    if (meta.has_value2) {
+                        html << "<div class=\"field-cell\"><div class=\"field-label\">" << EscapeXml(flbl(meta.value2, "Value2")) << "</div>"
+                             << "<input type=\"text\" class=\"text\" style=\"width:110dp;\" data-input=\"c-v2\" data-idx=\"" << ci << "\" value=\"" << c.value2 << "\" /></div>";
+                    }
+                    if (meta.has_value3) {
+                        html << "<div class=\"field-cell\"><div class=\"field-label\">" << EscapeXml(flbl(meta.value3, "Value3")) << "</div>"
+                             << "<input type=\"text\" class=\"text\" style=\"width:110dp;\" data-input=\"c-v3\" data-idx=\"" << ci << "\" value=\"" << c.value3 << "\" /></div>";
+                    }
+                    html << "<div class=\"field-cell\" style=\"flex:1;min-width:150dp;margin-right:0;\"><div class=\"field-label\">Comment</div>"
+                         << "<input type=\"text\" class=\"text\" style=\"width:100%;\" data-input=\"c-comment\" data-idx=\"" << ci << "\" value=\"" << EscapeXml(c.comment) << "\" /></div>"
+                         << "</div></div>";
+                }
+                html << "</div>";
             }
-            if (meta.has_value3) {
-                html << "<div class=\"field-cell\"><div class=\"field-label\">" << EscapeXml(flbl(meta.value3, "Value3")) << "</div>"
-                     << "<input type=\"text\" class=\"text\" style=\"width:110dp;\" data-input=\"c-v3\" data-idx=\"" << ci << "\" value=\"" << c.value3 << "\" /></div>";
-            }
-            html << "<div class=\"field-cell\" style=\"flex:1;min-width:150dp;margin-right:0;\"><div class=\"field-label\">Comment</div>"
-                 << "<input type=\"text\" class=\"text\" style=\"width:100%;\" data-input=\"c-comment\" data-idx=\"" << ci << "\" value=\"" << EscapeXml(c.comment) << "\" /></div>"
-                 << "</div></div>";
         }
 
         html << "<div style=\"display:flex;flex-direction:row;flex-wrap:wrap;margin-top:8dp;\">"
              << "<button class=\"btn-cyan\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"add-pd-cond\" data-idx=\"" << i << "\">" << EscapeXml(T("addCondition")) << "</button>"
+             << "<button class=\"btn-blue\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"add-pd-or-group\" data-idx=\"" << i << "\">" << EscapeXml(T("addOrGroup")) << "</button>"
              << "<button class=\"btn-ghost\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"before_quest\">+ Before Quest</button>"
              << "<button class=\"btn-ghost\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"active_quest\">+ Active Quest</button>"
              << "<button class=\"btn-ghost\" style=\"margin-right:6dp;margin-bottom:4dp;\" data-action=\"quick-gate\" data-idx=\"" << i << "\" data-gate=\"after_quest\">+ After Quest</button>"
@@ -573,18 +747,196 @@ void PhaserController::RenderPhaseNames() {
     el->SetInnerRML(html.str());
 }
 
+std::string PhaserController::BuildSpawnsListRml() const {
+    std::ostringstream html;
+    if (spawns_loading_) {
+        html << "<div class=\"glass-card\" style=\"padding:18dp;text-align:center;color:#56d4dd;\">Loading NPCs and GameObjects for active zone...</div>";
+        return html.str();
+    }
+    if (zone_spawns_.empty()) {
+        html << "<div class=\"glass-card\" style=\"padding:20dp;text-align:center;color:#8b949e;\">"
+             << "No zone NPC / GameObject spawns loaded yet. Click <b>Load Zone Spawns</b> (for Active Zone) or <b>+ Add NPC</b> / <b>+ Add Object</b>."
+             << "</div>";
+        return html.str();
+    }
+
+    std::string q = ToLower(spawn_search_filter_);
+    std::map<std::string, std::vector<size_t>> by_phase;
+    size_t matched_total = 0;
+    for (size_t i = 0; i < zone_spawns_.size(); ++i) {
+        const auto& s = zone_spawns_[i];
+        if (spawn_type_filter_ == "npc" && s.is_gameobject) continue;
+        if (spawn_type_filter_ == "go" && !s.is_gameobject) continue;
+        if (spawn_type_filter_ == "modified" && !(s.is_new || s.dirty || s.marked_delete)) continue;
+        std::string spid = s.phase_id.empty() ? "169" : s.phase_id;
+        if (!spawn_phase_filter_.empty()) {
+            std::string padded = " " + spid + " ";
+            if (spid != spawn_phase_filter_ && padded.find(" " + spawn_phase_filter_ + " ") == std::string::npos) continue;
+        }
+        if (!q.empty()) {
+            std::string hay = ToLower(s.name + " " + std::to_string(s.entry) + " " + std::to_string(s.guid) + " " + spid);
+            if (hay.find(q) == std::string::npos) continue;
+        }
+        by_phase[spid].push_back(i);
+        ++matched_total;
+    }
+
+    if (matched_total == 0) {
+        html << "<div class=\"glass-card\" style=\"padding:16dp;text-align:center;color:#8b949e;\">No spawns match the current filter.</div>";
+        return html.str();
+    }
+
+    auto fmt1 = [](float v) -> std::string {
+        std::ostringstream cs;
+        cs << std::fixed << std::setprecision(1) << v;
+        return cs.str();
+    };
+    auto fmt4 = [](float v) -> std::string {
+        std::ostringstream cs;
+        cs << std::fixed << std::setprecision(4) << v;
+        return cs.str();
+    };
+
+    const size_t kMaxShown = 150;
+    size_t shown = 0;
+    for (const auto& [pid, idxs] : by_phase) {
+        if (shown >= kMaxShown) break;
+        int npc_c = 0, go_c = 0;
+        for (size_t idx : idxs) {
+            if (zone_spawns_[idx].is_gameobject) ++go_c;
+            else ++npc_c;
+        }
+        std::string pname = ResolvePhaseNamesList(pid);
+        html << "<div class=\"spawn-phase-group\">"
+             << "<div class=\"spawn-phase-head\">"
+             << "<div class=\"phase-card-left\">"
+             << "<span class=\"badge badge-purple\">PhaseId: " << EscapeXml(pid) << "</span>";
+        if (!pname.empty()) {
+            html << "<span style=\"font-size:12dp;color:#56d4dd;\">" << EscapeXml(pname) << "</span>";
+        }
+        html << "<span class=\"badge badge-cyan\">" << npc_c << " NPC</span>"
+             << "<span class=\"badge badge-orange\">" << go_c << " GO</span>"
+             << "</div>"
+             << "<div style=\"display:flex;flex-direction:row;\">"
+             << "<button class=\"btn-cyan\" style=\"margin-right:6dp;\" data-action=\"add-zone-npc\" data-phase=\"" << EscapeXml(pid) << "\">+ NPC</button>"
+             << "<button class=\"btn-blue\" data-action=\"add-zone-go\" data-phase=\"" << EscapeXml(pid) << "\">+ Object</button>"
+             << "</div></div>";
+
+        for (size_t idx : idxs) {
+            if (shown >= kMaxShown) break;
+            ++shown;
+            const auto& s = zone_spawns_[idx];
+            std::string state_cls;
+            if (s.marked_delete) state_cls = " is-del";
+            else if (s.is_new) state_cls = " is-new";
+            else if (s.dirty) state_cls = " is-dirty";
+
+            std::string title = s.name.empty()
+                ? ((s.is_gameobject ? "Object #" : "NPC #") + std::to_string(s.entry))
+                : s.name;
+
+            html << "<div class=\"spawn-row-card" << state_cls << "\">"
+                 << "<div class=\"cond-top\" style=\"margin-bottom:6dp;\">"
+                 << "<div class=\"phase-card-left\">"
+                 << "<span class=\"badge " << (s.is_gameobject ? "badge-orange" : "badge-cyan") << "\">" << (s.is_gameobject ? "GO" : "NPC") << "</span>"
+                 << "<span style=\"font-weight:bold;color:#f0f6fc;font-size:12.5dp;\">" << EscapeXml(title) << "</span>"
+                 << "<span class=\"badge badge-blue\">Entry " << s.entry << "</span>"
+                 << "<span style=\"font-size:11dp;color:#8b949e;\">GUID " << s.guid << " | Z:" << s.zone_id << " A:" << s.area_id
+                 << " (" << fmt1(s.pos_x) << ", " << fmt1(s.pos_y) << ", " << fmt1(s.pos_z) << ")</span>";
+            if (s.marked_delete) html << "<span class=\"badge badge-red\">DELETE</span>";
+            else if (s.is_new) html << "<span class=\"badge badge-green\">NEW</span>";
+            else if (s.dirty) html << "<span class=\"badge badge-orange\">MODIFIED</span>";
+            html << "</div>"
+                 << "<div style=\"display:flex;flex-direction:row;\">"
+                 << "<button class=\"btn-blue\" style=\"margin-right:5dp;\" data-action=\"dup-zone-spawn\" data-idx=\"" << idx << "\">" << EscapeXml(T("duplicate")) << "</button>";
+            if (s.dirty && !s.is_new && !s.marked_delete) {
+                html << "<button class=\"btn-ghost\" style=\"margin-right:5dp;\" data-action=\"revert-zone-spawn\" data-idx=\"" << idx << "\">Revert</button>";
+            }
+            html << "<button class=\"btn-danger\" data-action=\"del-zone-spawn\" data-idx=\"" << idx << "\">"
+                 << (s.marked_delete ? "Undo Del" : EscapeXml(T("delete"))) << "</button>"
+                 << "</div></div>"
+                 << "<div class=\"grid-row\">"
+                 << "<div class=\"field-cell\"><div class=\"field-label\">PhaseId (space-sep)</div><input type=\"text\" class=\"text\" style=\"width:160dp;\" data-input=\"zs-phaseid\" data-idx=\"" << idx << "\" value=\"" << EscapeXml(s.phase_id) << "\" /></div>"
+                 << "<div class=\"field-cell\"><div class=\"field-label\">phaseMask</div><input type=\"text\" class=\"text\" style=\"width:95dp;\" data-input=\"zs-pmask\" data-idx=\"" << idx << "\" value=\"" << s.phase_mask << "\" /></div>";
+            if (s.is_new) {
+                html << "<div class=\"field-cell\"><div class=\"field-label\">GUID</div><input type=\"text\" class=\"text\" style=\"width:115dp;\" data-input=\"zs-guid\" data-idx=\"" << idx << "\" value=\"" << s.guid << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">Entry ID</div><input type=\"text\" class=\"text\" style=\"width:90dp;\" data-input=\"zs-entry\" data-idx=\"" << idx << "\" value=\"" << s.entry << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">Name / Note</div><input type=\"text\" class=\"text\" style=\"width:150dp;\" data-input=\"zs-name\" data-idx=\"" << idx << "\" value=\"" << EscapeXml(s.name) << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">Map</div><input type=\"text\" class=\"text\" style=\"width:65dp;\" data-input=\"zs-map\" data-idx=\"" << idx << "\" value=\"" << s.map << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">zoneId</div><input type=\"text\" class=\"text\" style=\"width:75dp;\" data-input=\"zs-zone\" data-idx=\"" << idx << "\" value=\"" << s.zone_id << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">areaId</div><input type=\"text\" class=\"text\" style=\"width:75dp;\" data-input=\"zs-area\" data-idx=\"" << idx << "\" value=\"" << s.area_id << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">X</div><input type=\"text\" class=\"text\" style=\"width:85dp;\" data-input=\"zs-x\" data-idx=\"" << idx << "\" value=\"" << fmt4(s.pos_x) << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">Y</div><input type=\"text\" class=\"text\" style=\"width:85dp;\" data-input=\"zs-y\" data-idx=\"" << idx << "\" value=\"" << fmt4(s.pos_y) << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">Z</div><input type=\"text\" class=\"text\" style=\"width:85dp;\" data-input=\"zs-z\" data-idx=\"" << idx << "\" value=\"" << fmt4(s.pos_z) << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">O</div><input type=\"text\" class=\"text\" style=\"width:65dp;\" data-input=\"zs-o\" data-idx=\"" << idx << "\" value=\"" << fmt4(s.orientation) << "\" /></div>"
+                     << "<div class=\"field-cell\"><div class=\"field-label\">spawntimesecs</div><input type=\"text\" class=\"text\" style=\"width:90dp;\" data-input=\"zs-time\" data-idx=\"" << idx << "\" value=\"" << s.spawn_time << "\" /></div>";
+            }
+            html << "</div></div>";
+        }
+        html << "</div>";
+    }
+    if (matched_total > kMaxShown) {
+        html << "<div class=\"msg-banner info\">Showing " << kMaxShown << " of " << matched_total << " matching spawns. Use the phase or search filter to narrow results.</div>";
+    }
+    return html.str();
+}
+
 void PhaserController::RenderSpawns() {
     auto* el = doc_->GetElementById("content-body");
     if (!el) return;
+
+    int npc_total = 0, go_total = 0, mod_total = 0;
+    std::set<std::string> phase_tokens;
+    for (const auto& pd : phase_defs_) {
+        std::istringstream iss(pd.phase_id);
+        std::string tok;
+        while (iss >> tok) phase_tokens.insert(tok);
+    }
+    for (const auto& s : zone_spawns_) {
+        if (s.is_gameobject) ++go_total;
+        else ++npc_total;
+        if (s.is_new || s.dirty || s.marked_delete) ++mod_total;
+        std::istringstream iss(s.phase_id.empty() ? "169" : s.phase_id);
+        std::string tok;
+        while (iss >> tok) phase_tokens.insert(tok);
+    }
 
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
          << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("spawnsTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("spawnsSub")) << "</div></div>"
-         << "<div style=\"display:flex;flex-direction:row;\">"
-         << "<button class=\"btn-primary\" style=\"margin-right:6dp;\" data-action=\"add-spawnbatch\">+ Spawn Batch</button>"
-         << "<button class=\"btn-cyan\" data-action=\"add-spellphase\">+ spell_phase</button>"
+         << "<div style=\"display:flex;flex-direction:row;flex-wrap:wrap;\">"
+         << "<button class=\"btn-blue\" style=\"margin-right:6dp;margin-bottom:3dp;\" data-action=\"load-zone-spawns\">" << EscapeXml(T("loadZoneSpawns")) << "</button>"
+         << "<button class=\"btn-cyan\" style=\"margin-right:6dp;margin-bottom:3dp;\" data-action=\"add-zone-npc\" data-phase=\"" << EscapeXml(spawn_phase_filter_) << "\">" << EscapeXml(T("addNpcSpawn")) << "</button>"
+         << "<button class=\"btn-primary\" style=\"margin-right:6dp;margin-bottom:3dp;\" data-action=\"add-zone-go\" data-phase=\"" << EscapeXml(spawn_phase_filter_) << "\">" << EscapeXml(T("addGoSpawn")) << "</button>"
+         << "<button class=\"btn-ghost\" style=\"margin-right:6dp;margin-bottom:3dp;\" data-action=\"add-spawnbatch\">+ Batch UPDATE</button>"
+         << "<button class=\"btn-ghost\" style=\"margin-bottom:3dp;\" data-action=\"add-spellphase\">+ spell_phase</button>"
          << "</div></div>";
+
+    html << "<div class=\"glass-card\" style=\"padding:11dp 15dp;margin-bottom:12dp;display:flex;flex-direction:column;\">"
+         << "<div style=\"display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;margin-bottom:6dp;\">"
+         << "<div style=\"display:flex;flex-direction:row;flex-wrap:wrap;\">"
+         << "<button class=\"filter-pill" << (spawn_type_filter_ == "all" ? " active" : "") << "\" data-action=\"set-spawn-type\" data-val=\"all\">" << EscapeXml(T("allTypes")) << " (" << zone_spawns_.size() << ")</button>"
+         << "<button class=\"filter-pill" << (spawn_type_filter_ == "npc" ? " active" : "") << "\" data-action=\"set-spawn-type\" data-val=\"npc\">" << EscapeXml(T("npcsOnly")) << " (" << npc_total << ")</button>"
+         << "<button class=\"filter-pill" << (spawn_type_filter_ == "go" ? " active" : "") << "\" data-action=\"set-spawn-type\" data-val=\"go\">" << EscapeXml(T("objectsOnly")) << " (" << go_total << ")</button>"
+         << "<button class=\"filter-pill" << (spawn_type_filter_ == "modified" ? " active" : "") << "\" data-action=\"set-spawn-type\" data-val=\"modified\">" << EscapeXml(T("modifiedOnly")) << " (" << mod_total << ")</button>"
+         << "</div>"
+         << "<div class=\"field-cell\" style=\"margin-right:0;margin-bottom:0;\"><div class=\"field-label\">" << EscapeXml(T("filterSpawns")) << "</div>"
+         << "<input type=\"text\" class=\"text\" style=\"width:240dp;\" data-input=\"spawn-search\" value=\"" << EscapeXml(spawn_search_filter_) << "\" /></div>"
+         << "</div>";
+    if (!phase_tokens.empty()) {
+        html << "<div style=\"display:flex;flex-direction:row;flex-wrap:wrap;\">"
+             << "<button class=\"filter-pill" << (spawn_phase_filter_.empty() ? " active" : "") << "\" data-action=\"set-spawn-phase\" data-val=\"\">" << EscapeXml(T("allPhases")) << "</button>";
+        int pcnt = 0;
+        for (const auto& tok : phase_tokens) {
+            if (++pcnt > 24) break;
+            html << "<button class=\"filter-pill" << (spawn_phase_filter_ == tok ? " active" : "") << "\" data-action=\"set-spawn-phase\" data-val=\"" << EscapeXml(tok) << "\">Phase " << EscapeXml(tok) << "</button>";
+        }
+        html << "</div>";
+    }
+    html << "</div>";
+
+    html << "<div id=\"spawn-list-wrap\">" << BuildSpawnsListRml() << "</div>";
 
     for (size_t i = 0; i < spawn_batches_.size(); ++i) {
         const auto& sb = spawn_batches_[i];
@@ -1026,8 +1378,54 @@ void PhaserController::HandleClick(Rml::Element* target) {
         terrain_worldmaps_.clear();
         spell_phases_.clear();
         conditions_.clear();
+        zone_spawns_.clear();
+        spawn_phase_filter_.clear();
+        active_zone_id_ = 0;
         has_exec_result_ = false;
         RenderAll();
+        return;
+    }
+
+    if (action == "jump-phase-spawns") {
+        std::string raw_p = el->GetAttribute<Rml::String>("data-phase", "");
+        std::istringstream piss(raw_p);
+        std::string first_tok;
+        piss >> first_tok;
+        spawn_phase_filter_ = first_tok;
+        active_module_ = Module::Spawns;
+        if (zone_spawns_.empty() && connected_ && EffectiveActiveZoneId() > 0) {
+            LoadZoneSpawnsFromDb(EffectiveActiveZoneId());
+        }
+        RenderAll();
+        return;
+    }
+    if (action == "load-zone-spawns") {
+        uint32_t z = EffectiveActiveZoneId();
+        if (z == 0 && phase_defs_.empty()) {
+            ShowToast("Select or load a Zone first", "error");
+            return;
+        }
+        LoadZoneSpawnsFromDb(z);
+        return;
+    }
+    if (action == "add-zone-npc") {
+        std::string pid = el->GetAttribute<Rml::String>("data-phase", "");
+        AddNewZoneSpawn(false, pid);
+        return;
+    }
+    if (action == "add-zone-go") {
+        std::string pid = el->GetAttribute<Rml::String>("data-phase", "");
+        AddNewZoneSpawn(true, pid);
+        return;
+    }
+    if (action == "set-spawn-type") {
+        spawn_type_filter_ = el->GetAttribute<Rml::String>("data-val", "all");
+        RenderSpawns();
+        return;
+    }
+    if (action == "set-spawn-phase") {
+        spawn_phase_filter_ = el->GetAttribute<Rml::String>("data-val", "");
+        RenderSpawns();
         return;
     }
 
@@ -1076,6 +1474,28 @@ void PhaserController::HandleClick(Rml::Element* target) {
         RenderAll();
         return;
     }
+    if (action == "add-pd-cond-group" && idx < phase_defs_.size()) {
+        const auto& pd = phase_defs_[idx];
+        uint32_t eg = ParseU32(el->GetAttribute<Rml::String>("data-elsegroup", "0"), 0);
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, eg, 8, 0, 0, 0, 0, false, 0, "", "Phase condition"});
+        RenderAll();
+        return;
+    }
+    if (action == "add-pd-or-group" && idx < phase_defs_.size()) {
+        const auto& pd = phase_defs_[idx];
+        uint32_t max_eg = 0;
+        bool any = false;
+        for (const auto& c : conditions_) {
+            if (c.source_type == 23 && c.source_group == pd.zone_id && c.source_entry == static_cast<int32_t>(pd.entry)) {
+                if (!any || c.else_group > max_eg) max_eg = c.else_group;
+                any = true;
+            }
+        }
+        uint32_t new_eg = any ? (max_eg + 1) : 0;
+        conditions_.push_back({23, pd.zone_id, static_cast<int32_t>(pd.entry), 0, new_eg, 8, 0, 0, 0, 0, false, 0, "", "OR condition group"});
+        RenderAll();
+        return;
+    }
     if (action == "quick-gate" && idx < phase_defs_.size()) {
         AddQuickGate(idx, el->GetAttribute<Rml::String>("data-gate", ""));
         return;
@@ -1121,6 +1541,25 @@ void PhaserController::HandleClick(Rml::Element* target) {
 
     if (action == "add-spawnbatch") { spawn_batches_.push_back(SpawnPhaseBatch{}); RenderAll(); return; }
     if (action == "del-spawnbatch" && idx < spawn_batches_.size()) { spawn_batches_.erase(spawn_batches_.begin() + static_cast<ptrdiff_t>(idx)); RenderAll(); return; }
+    if (action == "dup-zone-spawn" && idx < zone_spawns_.size()) { DuplicateZoneSpawn(idx); return; }
+    if (action == "revert-zone-spawn" && idx < zone_spawns_.size()) {
+        auto& s = zone_spawns_[idx];
+        s.phase_id = s.orig_phase_id;
+        s.phase_mask = s.orig_phase_mask;
+        s.dirty = false;
+        s.marked_delete = false;
+        RenderAll();
+        return;
+    }
+    if (action == "del-zone-spawn" && idx < zone_spawns_.size()) {
+        if (zone_spawns_[idx].is_new) {
+            zone_spawns_.erase(zone_spawns_.begin() + static_cast<ptrdiff_t>(idx));
+        } else {
+            zone_spawns_[idx].marked_delete = !zone_spawns_[idx].marked_delete;
+        }
+        RenderAll();
+        return;
+    }
     if (action == "add-spellphase") { spell_phases_.push_back({74391, 0, 0, 2407}); RenderAll(); return; }
     if (action == "del-spellphase" && idx < spell_phases_.size()) { spell_phases_.erase(spell_phases_.begin() + static_cast<ptrdiff_t>(idx)); RenderAll(); return; }
 
@@ -1181,6 +1620,20 @@ void PhaserController::HandleInputChange(Rml::Element* target, bool from_enter) 
     }
     if (input_id == "pd-list-filter") { phase_list_filter_ = val; if (from_enter) RenderPhaseDefs(); return; }
     if (input_id == "zb-filter") { zone_picker_filter_ = val; RenderModal(); return; }
+    if (input_id == "sb-zone-filter") {
+        sidebar_zone_filter_ = val;
+        if (auto* zlist = doc_->GetElementById("sb-zone-list")) {
+            zlist->SetInnerRML(BuildSidebarZoneListRml());
+        }
+        return;
+    }
+    if (input_id == "spawn-search") {
+        spawn_search_filter_ = val;
+        if (auto* wrap = doc_->GetElementById("spawn-list-wrap")) {
+            wrap->SetInnerRML(BuildSpawnsListRml());
+        }
+        return;
+    }
 
     size_t idx = static_cast<size_t>(ParseInt(el->GetAttribute<Rml::String>("data-idx", "0")));
     if (input_id == "pd-zone" && idx < phase_defs_.size()) {
@@ -1227,6 +1680,30 @@ void PhaserController::HandleInputChange(Rml::Element* target, bool from_enter) 
     if (input_id == "sb-fval" && idx < spawn_batches_.size()) { spawn_batches_[idx].filter_value = val; RenderTopbar(); return; }
     if (input_id == "sb-phaseid" && idx < spawn_batches_.size()) { spawn_batches_[idx].phase_id = val; return; }
     if (input_id == "sb-pmask" && idx < spawn_batches_.size()) { spawn_batches_[idx].phase_mask = ParseU32(val, 1); return; }
+
+    if (idx < zone_spawns_.size()) {
+        auto& zs = zone_spawns_[idx];
+        auto refresh_zs = [&]() {
+            if (!zs.is_new) {
+                zs.dirty = (zs.phase_id != zs.orig_phase_id || zs.phase_mask != zs.orig_phase_mask);
+            }
+            RenderTopbar();
+            if (from_enter) RenderSpawns();
+        };
+        if (input_id == "zs-phaseid") { zs.phase_id = val; refresh_zs(); return; }
+        if (input_id == "zs-pmask") { zs.phase_mask = ParseU32(val, 1); refresh_zs(); return; }
+        if (input_id == "zs-guid") { zs.guid = ParseU64(val, zs.guid); refresh_zs(); return; }
+        if (input_id == "zs-entry") { zs.entry = ParseU32(val, 0); refresh_zs(); return; }
+        if (input_id == "zs-name") { zs.name = val; return; }
+        if (input_id == "zs-map") { zs.map = static_cast<uint16_t>(ParseU32(val, 0)); refresh_zs(); return; }
+        if (input_id == "zs-zone") { zs.zone_id = ParseU32(val, 0); refresh_zs(); return; }
+        if (input_id == "zs-area") { zs.area_id = ParseU32(val, 0); refresh_zs(); return; }
+        if (input_id == "zs-x") { zs.pos_x = ParseFloat(val, 0.0f); refresh_zs(); return; }
+        if (input_id == "zs-y") { zs.pos_y = ParseFloat(val, 0.0f); refresh_zs(); return; }
+        if (input_id == "zs-z") { zs.pos_z = ParseFloat(val, 0.0f); refresh_zs(); return; }
+        if (input_id == "zs-o") { zs.orientation = ParseFloat(val, 0.0f); refresh_zs(); return; }
+        if (input_id == "zs-time") { zs.spawn_time = ParseInt(val, 300); refresh_zs(); return; }
+    }
 
     if (input_id == "sp-id" && idx < spell_phases_.size()) { spell_phases_[idx].spell_id = ParseU32(val); return; }
     if (input_id == "sp-phase" && idx < spell_phases_.size()) { spell_phases_[idx].phase_id = ParseInt(val); return; }
@@ -1291,6 +1768,9 @@ void PhaserController::LoadFromDbForActiveModule() {
                 RenderAll();
             };
         } else if (mod == Module::Spawns) {
+            if (EffectiveActiveZoneId() > 0 || !phase_defs_.empty()) {
+                LoadZoneSpawnsFromDb(EffectiveActiveZoneId());
+            }
             std::vector<SpellPhaseRow> sp;
             bool ok = db_.LoadSpellPhases(sp, err);
             return [this, ok, err, sp]() mutable {
@@ -1458,6 +1938,8 @@ void PhaserController::RefreshZonesSummary() {
             zones_loading_ = false;
             if (ok) {
                 db_zones_ = std::move(zones);
+                RenderSidebar();
+                RenderTopbar();
                 RenderPhaseDefs();
                 if (active_modal_ == ModalType::ZoneBrowser) RenderModal();
             } else {
@@ -1481,6 +1963,7 @@ void PhaserController::LoadZoneFromDb(uint32_t zone_id) {
             active_zone_id_ = zone_id;
             zone_input_str_ = std::to_string(zone_id);
             phase_list_filter_.clear();
+            spawn_phase_filter_.clear();
             phase_defs_ = std::move(defs);
             expanded_phase_defs_.clear();
             if (phase_defs_.size() <= 15) {
@@ -1497,9 +1980,105 @@ void PhaserController::LoadZoneFromDb(uint32_t zone_id) {
             export_title_ = "Zone " + std::to_string(zone_id) + " - phase_definitions and quest gates";
             active_module_ = Module::PhaseDefs;
             RenderAll();
+            LoadZoneSpawnsFromDb(zone_id);
             ShowToast("Loaded Zone " + std::to_string(zone_id) + ": " + std::to_string(phase_defs_.size()) + " phases, " + std::to_string(conds.size()) + " conditions", "success");
         };
     });
+}
+
+void PhaserController::LoadZoneSpawnsFromDb(uint32_t zone_id) {
+    if (!connected_) { ShowToast(T("notConnected"), "error"); return; }
+    std::vector<uint32_t> pids;
+    for (const auto& pd : phase_defs_) {
+        if (zone_id > 0 && pd.zone_id != zone_id) continue;
+        std::istringstream iss(pd.phase_id);
+        std::string tok;
+        while (iss >> tok) {
+            uint32_t p = ParseU32(tok, 0);
+            if (p > 0) pids.push_back(p);
+        }
+    }
+    spawns_loading_ = true;
+    if (active_module_ == Module::Spawns) RenderSpawns();
+    RunAsyncDb([this, zone_id, pids]() -> std::function<void()> {
+        std::vector<ZoneSpawnRow> spawns;
+        std::string err;
+        bool ok = db_.LoadZoneSpawns(zone_id, pids, spawns, err);
+        return [this, ok, err, spawns, zone_id]() mutable {
+            spawns_loading_ = false;
+            if (!ok) {
+                ShowToast(err, "error");
+                if (active_module_ == Module::Spawns) RenderSpawns();
+                return;
+            }
+            zone_spawns_ = std::move(spawns);
+            RenderSidebar();
+            RenderTopbar();
+            if (active_module_ == Module::Spawns) RenderSpawns();
+            ShowToast("Loaded " + std::to_string(zone_spawns_.size()) + " NPC/Object spawns for Zone " + std::to_string(zone_id), "info");
+        };
+    });
+}
+
+void PhaserController::AddNewZoneSpawn(bool is_gameobject, const std::string& phase_id) {
+    uint32_t z = EffectiveActiveZoneId();
+    uint64_t next_guid = 90000001ULL;
+    uint16_t map_guess = 0;
+    uint32_t area_guess = z;
+    float px = 0.0f, py = 0.0f, pz = 0.0f, po = 0.0f;
+    for (const auto& s : zone_spawns_) {
+        if (s.guid >= next_guid) next_guid = s.guid + 1;
+        if (map_guess == 0 && s.map > 0) {
+            map_guess = s.map;
+            area_guess = (s.area_id > 0) ? s.area_id : z;
+            px = s.pos_x;
+            py = s.pos_y;
+            pz = s.pos_z;
+            po = s.orientation;
+        }
+    }
+    std::string pid = phase_id;
+    if (pid.empty()) pid = !spawn_phase_filter_.empty() ? spawn_phase_filter_ : (!phase_defs_.empty() && !phase_defs_[0].phase_id.empty() ? phase_defs_[0].phase_id : "169");
+
+    ZoneSpawnRow nr;
+    nr.is_gameobject = is_gameobject;
+    nr.guid = next_guid;
+    nr.entry = 0;
+    nr.name = is_gameobject ? "New Zone GameObject" : "New Zone NPC";
+    nr.map = map_guess;
+    nr.zone_id = z;
+    nr.area_id = area_guess;
+    nr.phase_mask = 1;
+    nr.phase_id = pid;
+    nr.orig_phase_id = pid;
+    nr.pos_x = px;
+    nr.pos_y = py;
+    nr.pos_z = pz;
+    nr.orientation = po;
+    nr.is_new = true;
+    zone_spawns_.insert(zone_spawns_.begin(), std::move(nr));
+    spawn_phase_filter_.clear();
+    if (spawn_type_filter_ != "all" && spawn_type_filter_ != (is_gameobject ? "go" : "npc")) {
+        spawn_type_filter_ = "all";
+    }
+    RenderAll();
+}
+
+void PhaserController::DuplicateZoneSpawn(size_t idx) {
+    if (idx >= zone_spawns_.size()) return;
+    ZoneSpawnRow copy = zone_spawns_[idx];
+    uint64_t next_guid = 90000001ULL;
+    for (const auto& s : zone_spawns_) {
+        if (s.guid >= next_guid) next_guid = s.guid + 1;
+    }
+    copy.guid = next_guid;
+    if (!copy.name.empty()) copy.name += " (copy)";
+    copy.is_new = true;
+    copy.dirty = false;
+    copy.marked_delete = false;
+    copy.orig_phase_id = copy.phase_id;
+    zone_spawns_.insert(zone_spawns_.begin() + static_cast<ptrdiff_t>(idx + 1), std::move(copy));
+    RenderAll();
 }
 
 void PhaserController::AddPhaseToActiveZone() {
@@ -1554,7 +2133,12 @@ void PhaserController::DuplicatePhaseDef(size_t pd_idx) {
 void PhaserController::RunSmokeExercise() {
     ApplyPreset("preset_quest_chain_3stage", false);
     DuplicatePhaseDef(0);
+    AddNewZoneSpawn(false, "1001");
+    AddNewZoneSpawn(true, "1002");
+    DuplicateZoneSpawn(0);
     active_module_ = Module::PhaseDefs;
+    RenderAll();
+    active_module_ = Module::Spawns;
     RenderAll();
     active_module_ = Module::SqlStudio;
     RenderAll();

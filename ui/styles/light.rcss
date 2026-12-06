@@ -24,3 +24,19 @@ body.theme-light .sql-kw { color: #cf222e; }
 body.theme-light .sql-col { color: #0550ae; }
 body.theme-light .sql-str { color: #0a3069; }
 body.theme-light .sql-num { color: #8250df; }
+
+body.theme-light .zone-topbar-pill { background-color: rgba(8, 145, 178, 22); border-color: #0891b2; color: #0891b2; }
+body.theme-light .zone-topbar-pill:hover { background-color: rgba(8, 145, 178, 42); color: #1f2328; }
+body.theme-light .active-zone-card { background-color: rgba(8, 145, 178, 18); border-color: rgba(8, 145, 178, 85); border-left-color: #0891b2; }
+body.theme-light .active-zone-title { color: #0891b2; }
+body.theme-light .active-zone-sub, body.theme-light .else-group-hint { color: #57606a; }
+body.theme-light .sidebar-zone-list { background-color: #eef1f6; border-color: rgba(0, 0, 0, 35); }
+body.theme-light .sidebar-zone-item { background-color: rgba(255, 255, 255, 190); color: #1f2328; }
+body.theme-light .sidebar-zone-item.active { background-color: rgba(8, 145, 178, 36); border-color: #0891b2; color: #1f2328; }
+body.theme-light .logic-summary-bar { background-color: #eef4fa; border-color: rgba(8, 145, 178, 90); color: #0550ae; }
+body.theme-light .else-group-box { background-color: rgba(255, 248, 235, 220); border-color: rgba(191, 135, 0, 95); border-left-color: #bf8700; }
+body.theme-light .or-pill { background-color: rgba(209, 107, 25, 32); border-color: #d16b19; color: #9a4700; }
+body.theme-light .filter-pill { background-color: #eef1f6; border-color: rgba(0, 0, 0, 38); color: #3b4452; }
+body.theme-light .filter-pill.active { background-color: rgba(8, 145, 178, 32); border-color: #0891b2; color: #0891b2; }
+body.theme-light .spawn-phase-group { background-color: rgba(244, 247, 252, 240); border-color: rgba(0, 0, 0, 38); border-left-color: #7c3aed; }
+body.theme-light .spawn-row-card { background-color: #ffffff; border-color: rgba(0, 0, 0, 32); }

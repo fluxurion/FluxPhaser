@@ -88,6 +88,29 @@ struct SpawnPhaseBatch {
     uint32_t phase_mask = 1;
 };
 
+// Individual NPC (`creature`) or GameObject (`gameobject`) spawn row in a zone
+struct ZoneSpawnRow {
+    bool is_gameobject = false;    // false = creature, true = gameobject
+    uint64_t guid = 0;
+    uint32_t entry = 0;
+    std::string name;
+    uint16_t map = 0;
+    uint32_t zone_id = 0;
+    uint32_t area_id = 0;
+    uint32_t phase_mask = 1;
+    std::string phase_id = "169";
+    std::string orig_phase_id = "169";
+    uint32_t orig_phase_mask = 1;
+    float pos_x = 0.0f;
+    float pos_y = 0.0f;
+    float pos_z = 0.0f;
+    float orientation = 0.0f;
+    int32_t spawn_time = 300;
+    bool is_new = false;
+    bool dirty = false;
+    bool marked_delete = false;
+};
+
 // HeronCore `conditions` row for SourceType 23 (PHASE_DEFINITION) or 35 (TERRAIN_SWAP)
 struct PhaseConditionRow {
     int32_t source_type = 23;     // 23 = PHASE_DEFINITION, 35 = TERRAIN_SWAP
