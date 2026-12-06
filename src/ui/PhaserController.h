@@ -10,6 +10,7 @@
 #include <functional>
 #include <future>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -103,6 +104,7 @@ private:
     std::vector<SpawnPhaseBatch> spawn_batches_;
 
     std::string db_filter_;
+    std::set<uint64_t> expanded_phase_defs_;
     bool phase_name_table_exists_ = false;
     SqlExecResult last_exec_;
     bool has_exec_result_ = false;

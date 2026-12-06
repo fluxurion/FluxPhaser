@@ -143,6 +143,18 @@ int AppWindow::Run(bool smoke_test) {
 
     SDL_SetWindowMinimumSize(window, 1024, 660);
 
+    // Set Win32 window icon from embedded resource
+    SDL_SysWMinfo wm{};
+    SDL_VERSION(&wm.version);
+    if (SDL_GetWindowWMInfo(window, &wm)) {
+        HWND hwnd = wm.info.win.window;
+        HICON hicon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+        if (hicon) {
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hicon));
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hicon));
+        }
+    }
+
     SDL_GLContext gl_context = SDL_GL_CreateContext(window);
     if (!gl_context) {
         SDL_DestroyWindow(window);

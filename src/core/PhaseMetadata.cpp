@@ -237,6 +237,11 @@ std::string FormatPhasingFlags(uint8_t flags) {
     if (flags & 0x01) add("OVERWRITE");
     if (flags & 0x02) add("NO_MORE");
     if (flags & 0x04) add("NEGATE");
+    uint8_t rem = flags & ~uint8_t(0x07);
+    if (rem != 0) {
+        std::string extra = "BIT_" + std::to_string(rem);
+        add(extra.c_str());
+    }
     return out;
 }
 

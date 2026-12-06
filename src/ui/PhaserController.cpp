@@ -210,6 +210,7 @@ void PhaserController::RenderSidebar() {
          << "<span class=\"db-dot" << (connected_ ? " connected" : "") << "\"></span>"
          << "<span>" << EscapeXml(connected_ ? (T("connected") + " (" + settings_.db.database + ")") : T("disconnected")) << "</span>"
          << "</button>"
+         << "<div class=\"field-label\" style=\"margin-top:4dp;\">Filter (Zone / Area / Phase ID)</div>"
          << "<input type=\"text\" class=\"text\" style=\"width:100%;margin-bottom:6dp;\" data-input=\"db-filter\" placeholder=\"Zone / Area / Phase ID...\" value=\""
          << EscapeXml(db_filter_) << "\" />"
          << "<button class=\"btn-primary\" style=\"width:100%;\" data-action=\"load-db\">" << EscapeXml(T("loadFromDb")) << "</button>"
@@ -288,12 +289,19 @@ void PhaserController::RenderPhaseDefs() {
     auto* el = doc_->GetElementById("content-body");
     if (!el) return;
 
+    auto pd_key = [](const PhaseDefinitionRow& pd) -> uint64_t {
+        return (static_cast<uint64_t>(pd.zone_id) << 16) | static_cast<uint64_t>(pd.entry);
+    };
+
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
-         << "<div><div class=\"module-title\">" << EscapeXml(T("phaseDefsTitle")) << "</div>"
+         << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("phaseDefsTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("phaseDefsSub")) << "</div></div>"
+         << "<div style=\"display:flex;flex-direction:row;\">"
+         << "<button class=\"btn-ghost\" style=\"margin-right:6dp;\" data-action=\"expand-all-pd\">Expand All</button>"
+         << "<button class=\"btn-ghost\" style=\"margin-right:6dp;\" data-action=\"collapse-all-pd\">Collapse All</button>"
          << "<button class=\"btn-primary\" data-action=\"add-phasedef\">" << EscapeXml(T("addRow")) << "</button>"
-         << "</div>";
+         << "</div></div>";
 
     if (phase_defs_.empty()) {
         html << "<div class=\"glass-card\" style=\"padding:24dp;text-align:center;color:#8b949e;\">"
@@ -303,15 +311,30 @@ void PhaserController::RenderPhaseDefs() {
     for (size_t i = 0; i < phase_defs_.size(); ++i) {
         const auto& pd = phase_defs_[i];
         std::string resolved = ResolvePhaseNamesList(pd.phase_id);
+        bool is_exp = expanded_phase_defs_.count(pd_key(pd)) > 0;
+
+        int cond_cnt = 0;
+        for (const auto& c : conditions_) {
+            if (c.source_type == 23 && c.source_group == pd.zone_id && c.source_entry == static_cast<int32_t>(pd.entry)) {
+                ++cond_cnt;
+            }
+        }
 
         html << "<div class=\"glass-phase phase-card\">"
-             << "<div class=\"phase-card-head\">"
+             << "<div class=\"phase-card-head" << (is_exp ? " expanded" : "") << "\" data-action=\"toggle-pd-exp\" data-idx=\"" << i << "\">"
              << "<div class=\"phase-card-left\">"
+             << "<span style=\"font-weight:bold;color:#8b949e;width:14dp;\">" << (is_exp ? "v" : "&gt;") << "</span>"
              << "<span class=\"badge badge-cyan\">Zone " << pd.zone_id << "</span>"
              << "<span class=\"badge badge-purple\">Entry #" << pd.entry << "</span>"
              << "<span class=\"badge badge-green\">PhaseId: " << EscapeXml(pd.phase_id.empty() ? "(none)" : pd.phase_id) << "</span>";
+        if (cond_cnt > 0) {
+            html << "<span class=\"badge badge-blue\">" << cond_cnt << " cond</span>";
+        }
         if (pd.flags > 0) {
             html << "<span class=\"badge badge-orange\">" << EscapeXml(FormatPhasingFlags(pd.flags)) << "</span>";
+        }
+        if (!pd.comment.empty()) {
+            html << "<span style=\"font-size:12dp;color:#c9d1d9;\">" << EscapeXml(pd.comment) << "</span>";
         }
         if (!resolved.empty()) {
             html << "<span style=\"font-size:11.5dp;color:#56d4dd;\">" << EscapeXml(resolved) << "</span>";
@@ -321,6 +344,11 @@ void PhaserController::RenderPhaseDefs() {
              << "<button class=\"btn-ghost\" style=\"margin-right:6dp;\" data-action=\"open-pd-flags\" data-idx=\"" << i << "\">Flags (" << static_cast<int>(pd.flags) << ")</button>"
              << "<button class=\"btn-danger\" data-action=\"del-phasedef\" data-idx=\"" << i << "\">" << EscapeXml(T("delete")) << "</button>"
              << "</div></div>";
+
+        if (!is_exp) {
+            html << "</div>";
+            continue;
+        }
 
         html << "<div class=\"grid-row\">"
              << "<div class=\"field-cell\"><div class=\"field-label\">zoneId</div><input type=\"text\" class=\"text\" style=\"width:95dp;\" data-input=\"pd-zone\" data-idx=\"" << i << "\" value=\"" << pd.zone_id << "\" /></div>"
@@ -384,7 +412,7 @@ void PhaserController::RenderPhaseArea() {
 
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
-         << "<div><div class=\"module-title\">" << EscapeXml(T("phaseAreaTitle")) << "</div>"
+         << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("phaseAreaTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("phaseAreaSub")) << "</div></div>"
          << "<button class=\"btn-primary\" data-action=\"add-phasearea\">" << EscapeXml(T("addRow")) << "</button>"
          << "</div>";
@@ -420,7 +448,7 @@ void PhaserController::RenderTerrain() {
 
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
-         << "<div><div class=\"module-title\">" << EscapeXml(T("terrainTitle")) << "</div>"
+         << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("terrainTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("terrainSub")) << "</div></div>"
          << "<div style=\"display:flex;flex-direction:row;\">"
          << "<button class=\"btn-primary\" style=\"margin-right:6dp;\" data-action=\"add-tswap\">+ TerrainSwap</button>"
@@ -480,7 +508,7 @@ void PhaserController::RenderPhaseNames() {
 
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
-         << "<div><div class=\"module-title\">" << EscapeXml(T("phaseNamesTitle")) << "</div>"
+         << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("phaseNamesTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("phaseNamesSub")) << "</div></div>"
          << "<div style=\"display:flex;flex-direction:row;\">"
          << "<button class=\"btn-" << (settings_.create_phase_name_table ? "cyan" : "ghost") << "\" style=\"margin-right:6dp;\" data-action=\"toggle-create-pn\">CREATE TABLE IF NOT EXISTS: "
@@ -506,7 +534,7 @@ void PhaserController::RenderSpawns() {
 
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
-         << "<div><div class=\"module-title\">" << EscapeXml(T("spawnsTitle")) << "</div>"
+         << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("spawnsTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("spawnsSub")) << "</div></div>"
          << "<div style=\"display:flex;flex-direction:row;\">"
          << "<button class=\"btn-primary\" style=\"margin-right:6dp;\" data-action=\"add-spawnbatch\">+ Spawn Batch</button>"
@@ -560,7 +588,7 @@ void PhaserController::RenderTemplates() {
     const auto& presets = GetPhasePresets();
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
-         << "<div><div class=\"module-title\">" << EscapeXml(T("templatesTitle")) << "</div>"
+         << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("templatesTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("templatesSub")) << "</div></div>"
          << "</div>"
          << "<div class=\"preset-grid\">";
@@ -597,7 +625,7 @@ void PhaserController::RenderSqlStudio() {
 
     std::ostringstream html;
     html << "<div class=\"glass-card module-header\">"
-         << "<div><div class=\"module-title\">" << EscapeXml(T("sqlStudioTitle")) << "</div>"
+         << "<div class=\"module-title-col\"><div class=\"module-title\">" << EscapeXml(T("sqlStudioTitle")) << "</div>"
          << "<div class=\"module-sub\">" << EscapeXml(T("sqlStudioSub")) << "</div></div>"
          << "<div style=\"display:flex;flex-direction:row;\">"
          << "<button class=\"btn-blue\" style=\"margin-right:6dp;\" data-action=\"copy-sql\">" << EscapeXml(T("copy")) << "</button>"
@@ -862,10 +890,32 @@ void PhaserController::HandleClick(Rml::Element* target) {
     }
 
     size_t idx = static_cast<size_t>(ParseInt(el->GetAttribute<Rml::String>("data-idx", "0")));
+    auto pd_key = [](const PhaseDefinitionRow& pd) -> uint64_t {
+        return (static_cast<uint64_t>(pd.zone_id) << 16) | static_cast<uint64_t>(pd.entry);
+    };
+    if (action == "expand-all-pd") {
+        for (const auto& p : phase_defs_) expanded_phase_defs_.insert(pd_key(p));
+        RenderPhaseDefs();
+        return;
+    }
+    if (action == "collapse-all-pd") {
+        expanded_phase_defs_.clear();
+        RenderPhaseDefs();
+        return;
+    }
+    if (action == "toggle-pd-exp" && idx < phase_defs_.size()) {
+        uint64_t k = pd_key(phase_defs_[idx]);
+        if (expanded_phase_defs_.count(k)) expanded_phase_defs_.erase(k);
+        else expanded_phase_defs_.insert(k);
+        RenderPhaseDefs();
+        return;
+    }
     if (action == "add-phasedef") {
         uint16_t next_e = 1;
         for (const auto& p : phase_defs_) if (p.entry >= next_e) next_e = static_cast<uint16_t>(p.entry + 1);
-        phase_defs_.push_back({8490, next_e, 0, "1001", 0, 0, 0, 0, "New Zone Phase"});
+        PhaseDefinitionRow nr{8490, next_e, 0, "1001", 0, 0, 0, 0, "New Zone Phase"};
+        expanded_phase_defs_.insert(pd_key(nr));
+        phase_defs_.push_back(std::move(nr));
         RenderAll();
         return;
     }
@@ -1093,6 +1143,12 @@ void PhaserController::LoadFromDbForActiveModule() {
             return [this, ok, err, defs, conds]() mutable {
                 if (!ok) { ShowToast(err, "error"); return; }
                 phase_defs_ = std::move(defs);
+                expanded_phase_defs_.clear();
+                if (phase_defs_.size() <= 15) {
+                    for (const auto& p : phase_defs_) {
+                        expanded_phase_defs_.insert((static_cast<uint64_t>(p.zone_id) << 16) | static_cast<uint64_t>(p.entry));
+                    }
+                }
                 conditions_.erase(std::remove_if(conditions_.begin(), conditions_.end(), [](const PhaseConditionRow& c) { return c.source_type == 23; }), conditions_.end());
                 conditions_.insert(conditions_.end(), conds.begin(), conds.end());
                 RenderAll();
@@ -1124,6 +1180,10 @@ void PhaserController::ApplyPreset(const std::string& preset_id, bool append) {
             if (!found) phase_names_.push_back(pn);
         }
         storage_.SavePhaseNames(phase_names_);
+        if (!append) expanded_phase_defs_.clear();
+        for (const auto& pd : pr.phase_defs) {
+            expanded_phase_defs_.insert((static_cast<uint64_t>(pd.zone_id) << 16) | static_cast<uint64_t>(pd.entry));
+        }
         active_module_ = !pr.phase_defs.empty() ? Module::PhaseDefs : (!pr.terrain_swaps.empty() ? Module::Terrain : Module::PhaseArea);
         RenderAll();
         ShowToast("Preset applied", "success");
@@ -1137,6 +1197,7 @@ void PhaserController::ConvertAreaToPhaseDef(size_t area_idx) {
     uint16_t next_e = 1;
     for (const auto& pd : phase_defs_) if (pd.zone_id == pa.area_id && pd.entry >= next_e) next_e = static_cast<uint16_t>(pd.entry + 1);
     phase_defs_.push_back({pa.area_id, next_e, 0, std::to_string(pa.phase_id), 0, 0, 0, 0, pa.comment + " (converted from phase_area)"});
+    expanded_phase_defs_.insert((static_cast<uint64_t>(pa.area_id) << 16) | static_cast<uint64_t>(next_e));
     conditions_.push_back({23, pa.area_id, static_cast<int32_t>(next_e), 0, 0, 8, 0, 0, 0, 0, false, 0, "", "Condition for converted phase_area"});
     active_module_ = Module::PhaseDefs;
     RenderAll();

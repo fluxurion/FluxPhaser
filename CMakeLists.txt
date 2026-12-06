@@ -93,6 +93,7 @@ set(FLUXPHASER_SOURCES
     src/ui/AppWindow.cpp
     src/ui/PhaseBackgroundRenderer.cpp
     src/ui/PhaserController.cpp
+    assets/fluxphaser.rc
 )
 
 set(RMLUI_BACKEND_SOURCES

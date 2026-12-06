@@ -11,6 +11,18 @@ body {
     padding: 0;
 }
 
+div, p, h1, h2, h3, h4 {
+    display: block;
+}
+
+span, b, i {
+    display: inline;
+}
+
+button, input, select, textarea {
+    display: inline-block;
+}
+
 div, p, span, h1, h2, h3, h4, button, input, select, textarea {
     box-sizing: border-box;
 }
