@@ -1,112 +1,54 @@
-#include "core/ConditionMeta.h"
-#include "core/PhaseValidator.h"
-#include "core/SqlGenerator.h"
-#include "core/SqlParser.h"
+#include "core/I18n.h"
+#include "core/PhaseMetadata.h"
+#include "core/PhasePresets.h"
+#include "core/PhaseSqlGenerator.h"
 #include "platform/WinPlatform.h"
 #include "ui/AppWindow.h"
 
-#include <cassert>
-#include <filesystem>
 #include <iostream>
 #include <string>
 
 namespace {
 
-int RunSelfTest() {
+int RunSelfTests() {
     using namespace phaser;
-    std::cout << "Running FluxPhaser self-tests..." << std::endl;
+    std::cout << "Running FluxPhaser C++ self-tests..." << std::endl;
 
-    // 1. All 77 HeronCore condition types (0..76)
-    const auto& conds = GetAllConditionTypes();
-    if (conds.size() != 77) {
-        std::cerr << "FAIL: Expected 77 HeronCore condition types, got " << conds.size() << std::endl;
-        return 1;
-    }
-    auto meta47 = GetConditionFieldMeta(47);
-    auto meta72 = GetConditionFieldMeta(72);
-    if (!meta47.val1.used || !meta72.val1.used || !meta72.val2.used) {
-        std::cerr << "FAIL: Condition metadata incomplete" << std::endl;
-        return 1;
-    }
+    if (GetConditionTypes().size() != 77) return 10;
+    if (!IsAllowedForPhaseDefinition(8)) return 11;
+    if (!IsAllowedForPhaseDefinition(14)) return 12;
+    if (IsAllowedForPhaseDefinition(72)) return 13; // QUESTSTATE not in HeronCore PhaseDef whitelist
+    if (GetPhasePresets().size() != 5) return 14;
 
-    // 2. Quest-Gate presets & Quest Range
-    auto qr = MakeQuestRange(23, 4714, 2, 0, 14098, 14154, true);
-    if (qr.size() != 2 || qr[0].condition_type != 8 || qr[0].negative != false ||
-        qr[1].condition_type != 8 || qr[1].negative != true) {
-        std::cerr << "FAIL: MakeQuestRange returned unexpected conditions" << std::endl;
-        return 1;
-    }
+    PhaseWorkspaceData ws;
+    ws.phase_names.push_back({2407, "Quest Stage Phase"});
+    ws.phase_defs.push_back({8490, 1, 0, "2407", 0, 0, 0, 0x01, "Zone phase test"});
+    ws.phase_areas.push_back({8717, 169, "Default area phase", true});
+    ws.terrain_swaps.push_back({1643, 1945, "Kul Tiras swap"});
+    ws.terrain_worldmaps.push_back({1945, 1161, "Boralus map"});
+    ws.spell_phases.push_back({74391, 0, 0, 2407});
+    ws.conditions.push_back({23, 8490, 1, 0, 0, 8, 0, 50001, 0, 0, false, 0, "", "Quest rewarded"});
+    ws.conditions.push_back({35, 0, 1945, 0, 0, 8, 0, 52000, 0, 0, false, 0, "", "Terrain swap cond"});
+    ws.spawn_batches.push_back({"creature", "entry", "12345", "2407", 1});
 
-    // 3. Audit diagnostics
-    ZoneWorkspace ws;
-    ws.zone_id = 4714;
-    ws.map_id = 654;
-    PhaseDefinitionRow p1;
-    p1.zone_id = 4714;
-    p1.entry = 1;
-    p1.phase_id = "170";
-    p1.flags = PHASE_FLAG_OVERWRITE_EXISTING | PHASE_FLAG_NEGATE_PHASE;
-    p1.preload_map_id = 654;
-    ws.phase_defs.push_back(p1);
-    auto issues = AuditWorkspace(ws);
-    bool found_flag_err = false;
-    bool found_legacy_map = false;
-    for (const auto& it : issues) {
-        if (it.fix_action == "fix-flag-conflict") found_flag_err = true;
-        if (it.fix_action == "fix-clear-legacy-terrain") found_legacy_map = true;
-    }
-    if (!found_flag_err || !found_legacy_map) {
-        std::cerr << "FAIL: AuditWorkspace did not flag conflict or legacy map" << std::endl;
-        return 1;
-    }
+    std::string sql = GenerateFullPhasingSQL(ws, true);
+    if (sql.find("`phase_definitions`") == std::string::npos) return 20;
+    if (sql.find("`phase_area`") == std::string::npos) return 21;
+    if (sql.find("`phase_name`") == std::string::npos) return 22;
+    if (sql.find("`disables`") == std::string::npos) return 23;
+    if (sql.find("`terrain_swap_defaults`") == std::string::npos) return 24;
+    if (sql.find("`terrain_worldmap`") == std::string::npos) return 25;
+    if (sql.find("`spell_phase`") == std::string::npos) return 26;
+    if (sql.find("UPDATE `creature` SET `PhaseId` = '2407'") == std::string::npos) return 27;
+    if (sql.find("`SourceTypeOrReferenceId` = 23") == std::string::npos) return 28;
+    if (sql.find("`SourceTypeOrReferenceId` = 35") == std::string::npos) return 29;
 
-    // 4. Round-trip Generate -> Parse
-    ws.phase_defs[0].flags = PHASE_FLAG_OVERWRITE_EXISTING;
-    ws.phase_defs[0].preload_map_id = 0;
-    ws.phase_conds = qr;
-    ws.terrain_defaults.push_back({654, 655});
-    ws.terrain_worldmaps.push_back({655, 539});
-    ws.terrain_conds.push_back(MakeQuestTaken(35, 0, 655, 0, 14098));
-    ws.phase_areas.push_back({4755, 171, false});
+    auto stmts = SplitSqlStatements(sql);
+    if (stmts.size() < 14) return 30;
+    if (HighlightSqlToRml(sql).find("sql-kw") == std::string::npos) return 31;
+    if (Tr(Lang::Hu, "navPhaseDefs").empty()) return 32;
 
-    std::string sql = GenerateWorkspaceSql(ws, true);
-    ZoneWorkspace rt = ParsePhasingSql(sql);
-    if (rt.phase_defs.size() != 1 || rt.phase_conds.size() != 2 ||
-        rt.terrain_defaults.size() != 1 || rt.terrain_worldmaps.size() != 1 ||
-        rt.terrain_conds.size() != 1 || rt.phase_areas.size() != 1) {
-        std::cerr << "FAIL: SQL round-trip mismatch" << std::endl;
-        return 1;
-    }
-
-    // 5. Real HeronCore SQL update files (if present)
-    namespace fs = std::filesystem;
-    const char* samples[] = {
-        "E:/Heroncore/sql/updates/world/0211_world_gilneas_phase_definitions_and_terrain.sql",
-        "E:/Heroncore/sql/updates/world/0213_world_ebon_hold_phase_definitions.sql",
-        "E:/Heroncore/sql/updates/world/0075_world_silithus_wound_zone_9310_phasing.sql",
-    };
-    for (const char* p : samples) {
-        if (fs::exists(p)) {
-            std::string content, err;
-            if (!ReadTextFileUtf8(p, content, err)) {
-                std::cerr << "FAIL reading " << p << ": " << err << std::endl;
-                return 1;
-            }
-            ZoneWorkspace parsed = ParsePhasingSql(content);
-            if (parsed.phase_defs.empty() && parsed.phase_areas.empty()) {
-                std::cerr << "FAIL parsing " << p << ": zero phasing rows" << std::endl;
-                return 1;
-            }
-            std::cout << "Parsed " << fs::path(p).filename().string()
-                      << ": phase_defs=" << parsed.phase_defs.size()
-                      << ", conds23=" << parsed.phase_conds.size()
-                      << ", terrain_defs=" << parsed.terrain_defaults.size()
-                      << ", conds35=" << parsed.terrain_conds.size()
-                      << ", phase_area=" << parsed.phase_areas.size() << std::endl;
-        }
-    }
-
-    std::cout << "All FluxPhaser self-tests PASSED!" << std::endl;
+    std::cout << "All FluxPhaser self-tests PASSED! (" << stmts.size() << " SQL statements)" << std::endl;
     return 0;
 }
 
@@ -120,14 +62,10 @@ int main(int argc, char** argv) {
         if (arg == "--self-test") self_test = true;
         else if (arg == "--smoke-test") smoke_test = true;
     }
-
     if (self_test || smoke_test) {
         phaser::AttachParentConsoleForCli();
     }
-
-    if (self_test) {
-        return RunSelfTest();
-    }
+    if (self_test) return RunSelfTests();
 
     phaser::AppWindow app;
     return app.Run(smoke_test);

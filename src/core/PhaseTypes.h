@@ -6,119 +6,119 @@
 
 namespace phaser {
 
-enum class Lang {
-    En = 0,
-    Hu = 1,
+enum class Lang { En = 0, Hu = 1 };
+enum class Theme { Dark = 0, Light = 1 };
+
+struct EnumOption {
+    int value = 0;
+    std::string label;
+    std::string comment;
 };
 
-enum class Theme {
-    Dark = 0,
-    Light = 1,
+struct ConditionFieldMeta {
+    std::string label_en;
+    std::string label_hu;
 };
 
-enum PhaseDefinitionFlags : uint8_t {
-    PHASE_FLAG_OVERWRITE_EXISTING = 0x01,
-    PHASE_FLAG_NO_MORE_PHASES     = 0x02,
-    PHASE_FLAG_NEGATE_PHASE       = 0x04,
+struct ConditionTypeMeta {
+    bool has_value1 = false;
+    bool has_value2 = false;
+    bool has_value3 = false;
+    bool has_target = true;
+    ConditionFieldMeta value1;
+    ConditionFieldMeta value2;
+    ConditionFieldMeta value3;
 };
 
+// HeronCore `phase_definitions` table
 struct PhaseDefinitionRow {
     uint32_t zone_id = 0;
     uint16_t entry = 1;
     uint64_t phasemask = 0;
-    std::string phase_id; // space-separated PhaseIds e.g. "170" or "2407 10277"
-    uint16_t preload_map_id = 0;
+    std::string phase_id;          // space-separated Phase IDs e.g. "2407 10277"
+    uint16_t preload_map_id = 0;   // TerrainSwapMap in OnAreaChange / OnConditionChange
     uint16_t visible_map_id = 0;
-    uint16_t ui_world_map_area_id = 0;
-    uint8_t flags = 0;
+    uint16_t ui_worldmap_area_id = 0;
+    uint8_t flags = 0;             // PhasingFlags: 0x01 OVERWRITE, 0x02 NO_MORE, 0x04 NEGATE
     std::string comment;
 };
 
-// HeronCore 14-column conditions (with Comment, no ErrorType)
-struct ConditionRow {
-    int32_t source_type = 23; // 23 = PHASE_DEFINITION, 35 = TERRAIN_SWAP
-    uint32_t source_group = 0; // zoneId for type 23; 0 for type 35
-    int32_t source_entry = 0;  // phase_definitions.entry for 23; TerrainSwapMap for 35
+// HeronCore `phase_area` table (+ `disables` sourceType=11)
+struct PhaseAreaRow {
+    uint32_t area_id = 0;
+    uint32_t phase_id = 169;
+    std::string comment;
+    bool disabled = false;
+};
+
+// Optional `phase_name` registry
+struct PhaseNameRow {
+    uint32_t id = 0;
+    std::string name;
+};
+
+// HeronCore `terrain_swap_defaults` table
+struct TerrainSwapDefaultRow {
+    uint32_t map_id = 0;
+    uint32_t terrain_swap_map = 0;
+    std::string comment;
+};
+
+// HeronCore `terrain_worldmap` table
+struct TerrainWorldMapRow {
+    uint32_t terrain_swap_map = 0;
+    uint32_t world_map_area = 0;
+    std::string comment;
+};
+
+// HeronCore `spell_phase` table
+struct SpellPhaseRow {
+    uint32_t spell_id = 0;
+    uint64_t phasemask = 0;
+    uint16_t terrain_swap_map = 0;
+    int32_t phase_id = 0;
+};
+
+// Spawn batch helper (`creature`, `gameobject`, `conversation`, `eventobject`)
+struct SpawnPhaseBatch {
+    std::string table = "creature";       // creature | gameobject | conversation | eventobject
+    std::string filter_mode = "entry";    // guid_list | entry | zone_id | area_id
+    std::string filter_value;             // e.g. "12345" or "101,102"
+    std::string phase_id;                 // space-separated phase IDs e.g. "2407"
+    uint32_t phase_mask = 1;
+};
+
+// HeronCore `conditions` row for SourceType 23 (PHASE_DEFINITION) or 35 (TERRAIN_SWAP)
+struct PhaseConditionRow {
+    int32_t source_type = 23;     // 23 = PHASE_DEFINITION, 35 = TERRAIN_SWAP
+    uint32_t source_group = 0;    // zoneId for 23, 0 for 35
+    int32_t source_entry = 1;     // phase_definitions.entry for 23, TerrainSwapMap for 35
     uint32_t source_id = 0;
     uint32_t else_group = 0;
-    int32_t condition_type = 0;
+    int32_t condition_type = 8;   // e.g. 8=QUESTREWARDED, 9=QUESTTAKEN, 14=QUEST_NONE
     uint8_t condition_target = 0;
-    uint32_t val1 = 0;
-    uint32_t val2 = 0;
-    uint32_t val3 = 0;
+    int32_t value1 = 0;
+    int32_t value2 = 0;
+    int32_t value3 = 0;
     bool negative = false;
     uint32_t error_text_id = 0;
     std::string script_name;
     std::string comment;
 };
 
-struct PhaseAreaRow {
-    uint32_t area_id = 0;
-    uint32_t phase_id = 0;
-    bool marked_delete = false;
-};
-
-struct TerrainSwapDefaultRow {
-    uint32_t map_id = 0;
-    uint32_t terrain_swap_map = 0;
-};
-
-struct TerrainWorldMapRow {
-    uint32_t terrain_swap_map = 0;
-    uint32_t world_map_area = 0;
-};
-
-struct SpawnPhaseRow {
-    bool is_gameobject = false;
-    uint64_t guid = 0;
-    uint32_t entry = 0;
-    std::string name;
-    uint32_t map = 0;
-    uint32_t zone_id = 0;
-    uint32_t area_id = 0;
-    float x = 0.0f;
-    float y = 0.0f;
-    float z = 0.0f;
-    uint32_t orig_phase_mask = 1;
-    std::string orig_phase_id;
-    uint32_t phase_mask = 1;
-    std::string phase_id;
-
-    bool Modified() const {
-        return phase_mask != orig_phase_mask || phase_id != orig_phase_id;
-    }
-};
-
-struct AuditIssue {
-    std::string severity; // "error", "warn", "info"
+struct PhasePreset {
+    std::string id;
+    std::string name_en;
+    std::string name_hu;
+    std::string desc_en;
+    std::string desc_hu;
     std::string category;
-    std::string message;
-    std::string fix_action; // optional quick-fix id
-    uint16_t fix_entry = 0;
-};
-
-struct ZoneSummary {
-    uint32_t zone_id = 0;
-    uint32_t phase_count = 0;
-    std::string sample_comment;
-};
-
-struct ZoneWorkspace {
-    uint32_t zone_id = 0;
-    uint32_t map_id = 0;
     std::vector<PhaseDefinitionRow> phase_defs;
-    std::vector<ConditionRow> phase_conds;   // SourceType = 23
-    std::vector<TerrainSwapDefaultRow> terrain_defaults;
-    std::vector<TerrainWorldMapRow> terrain_worldmaps;
-    std::vector<ConditionRow> terrain_conds; // SourceType = 35
     std::vector<PhaseAreaRow> phase_areas;
-    std::vector<SpawnPhaseRow> spawns;
-
-    bool include_phases_in_sql = true;
-    bool include_terrain_in_sql = true;
-    bool include_phase_area_in_sql = true;
-    bool include_spawns_in_sql = true;
-    bool include_catchall_phasemask_cleanup = false;
+    std::vector<PhaseNameRow> phase_names;
+    std::vector<TerrainSwapDefaultRow> terrain_swaps;
+    std::vector<TerrainWorldMapRow> terrain_worldmaps;
+    std::vector<PhaseConditionRow> conditions;
 };
 
 struct DbConfig {
@@ -126,16 +126,7 @@ struct DbConfig {
     uint16_t port = 3306;
     std::string user = "trinity";
     std::string password = "trinity";
-    std::string database = "world";
-};
-
-struct RecentZone {
-    uint32_t zone_id = 0;
-    uint32_t map_id = 0;
-    size_t phase_count = 0;
-    size_t cond_count = 0;
-    std::string summary;
-    int64_t timestamp = 0;
+    std::string database = "bfa_world";
 };
 
 struct AppSettings {
@@ -143,6 +134,7 @@ struct AppSettings {
     Theme theme = Theme::Dark;
     DbConfig db;
     bool has_saved_db = false;
+    bool create_phase_name_table = true;
 };
 
 } // namespace phaser

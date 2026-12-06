@@ -1,0 +1,28 @@
+#pragma once
+
+#include "PhaseTypes.h"
+#include <string>
+#include <vector>
+
+namespace phaser {
+
+std::string EscapeSqlString(const std::string& s);
+std::string EscapeXml(const std::string& s);
+
+struct PhaseWorkspaceData {
+    std::vector<PhaseDefinitionRow> phase_defs;
+    std::vector<PhaseAreaRow> phase_areas;
+    std::vector<PhaseNameRow> phase_names;
+    std::vector<TerrainSwapDefaultRow> terrain_swaps;
+    std::vector<TerrainWorldMapRow> terrain_worldmaps;
+    std::vector<SpellPhaseRow> spell_phases;
+    std::vector<PhaseConditionRow> conditions;
+    std::vector<SpawnPhaseBatch> spawn_batches;
+    bool include_create_phase_name = true;
+};
+
+std::string GenerateFullPhasingSQL(const PhaseWorkspaceData& data, bool include_header = true);
+std::string HighlightSqlToRml(const std::string& sql);
+std::vector<std::string> SplitSqlStatements(const std::string& sql);
+
+} // namespace phaser

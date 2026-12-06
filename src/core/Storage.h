@@ -8,20 +8,18 @@ namespace phaser {
 
 class Storage {
 public:
-    Storage(std::string app_data_dir, std::string fluxsai_config_path);
+    explicit Storage(std::string app_data_dir);
 
     AppSettings LoadSettings() const;
-    void SaveSettings(const AppSettings& settings) const;
+    void SaveSettings(const AppSettings& s) const;
 
-    std::vector<RecentZone> LoadRecentZones() const;
-    void SaveRecentZone(const ZoneWorkspace& ws);
-    void RemoveRecentZone(uint32_t zone_id);
+    std::vector<PhaseNameRow> LoadPhaseNames() const;
+    void SavePhaseNames(const std::vector<PhaseNameRow>& names) const;
 
 private:
     std::string dir_;
-    std::string fluxsai_cfg_;
     std::string ConfigPath() const;
-    std::string RecentPath() const;
+    std::string PhaseNamesPath() const;
 };
 
 } // namespace phaser

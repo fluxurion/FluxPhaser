@@ -26,46 +26,50 @@ div, p, span, h1, h2, h3, h4, button, input, select, textarea {
 scrollbarvertical { width: 7dp; background-color: transparent; }
 scrollbarvertical slidertrack { background-color: transparent; }
 scrollbarvertical sliderbar { background-color: rgba(57, 208, 216, 75); border-radius: 3dp; }
-scrollbarvertical sliderbar:hover { background-color: rgba(57, 208, 216, 140); }
+scrollbarvertical sliderbar:hover { background-color: rgba(57, 208, 216, 150); }
 scrollbarhorizontal { height: 7dp; background-color: transparent; }
 scrollbarhorizontal slidertrack { background-color: transparent; }
 scrollbarhorizontal sliderbar { background-color: rgba(57, 208, 216, 75); border-radius: 3dp; }
 
 .glass {
-    background-color: rgba(13, 18, 24, 202);
-    border-color: rgba(48, 54, 61, 140);
+    background-color: rgba(10, 15, 24, 224);
+    border-color: rgba(56, 72, 92, 130);
 }
 
 .glass-card {
-    background-color: rgba(20, 26, 36, 198);
+    background-color: rgba(16, 23, 36, 208);
     border-width: 1dp;
-    border-color: rgba(48, 54, 61, 140);
+    border-color: rgba(56, 72, 92, 135);
     border-radius: 10dp;
-    box-shadow: 0 4dp 20dp rgba(0, 0, 0, 110);
+    box-shadow: 0 6dp 22dp rgba(0, 0, 0, 115);
 }
 
 .glass-phase {
-    background-color: rgba(22, 29, 42, 198);
+    background-color: rgba(18, 26, 42, 210);
     border-width: 1dp;
-    border-color: rgba(57, 208, 216, 48);
+    border-color: rgba(57, 208, 216, 52);
+    border-left-width: 3dp;
+    border-left-color: #39d0d8;
     border-radius: 10dp;
-    box-shadow: 0 2dp 14dp rgba(0, 0, 0, 90);
+    box-shadow: 0 4dp 16dp rgba(0, 0, 0, 100);
 }
 
-.glass-sub {
-    background-color: rgba(28, 36, 52, 170);
+.glass-cond {
+    background-color: rgba(24, 32, 50, 190);
     border-width: 1dp;
-    border-color: rgba(88, 166, 255, 36);
-    border-radius: 6dp;
+    border-color: rgba(188, 140, 255, 45);
+    border-left-width: 2dp;
+    border-left-color: #bc8cff;
+    border-radius: 7dp;
 }
 
 input.text, input.password, textarea {
     font-family: "Segoe UI";
-    font-size: 13dp;
-    color: #e6edf3;
-    background-color: rgba(10, 14, 20, 180);
+    font-size: 12.5dp;
+    color: #f0f6fc;
+    background-color: rgba(8, 12, 19, 205);
     border-width: 1dp;
-    border-color: rgba(48, 54, 61, 150);
+    border-color: rgba(56, 72, 92, 155);
     border-radius: 6dp;
     padding: 5dp 9dp;
     cursor: text;
@@ -75,62 +79,32 @@ input.text:focus, input.password:focus, textarea:focus {
     border-color: #39d0d8;
 }
 
-input.checkbox {
-    width: 15dp;
-    height: 15dp;
-    background-color: rgba(10, 14, 20, 200);
-    border-width: 1dp;
-    border-color: rgba(57, 208, 216, 120);
-    border-radius: 3dp;
-    cursor: pointer;
-    vertical-align: middle;
-}
-
-input.checkbox:checked {
-    background-color: #39d0d8;
-    border-color: #39d0d8;
-}
-
 select {
     font-family: "Segoe UI";
-    font-size: 13dp;
+    font-size: 12.5dp;
     color: #e6edf3;
-    background-color: rgba(10, 14, 20, 185);
+    background-color: rgba(8, 12, 19, 205);
     border-width: 1dp;
-    border-color: rgba(48, 54, 61, 150);
+    border-color: rgba(56, 72, 92, 155);
     border-radius: 6dp;
-    height: 30dp;
+    height: 29dp;
     cursor: pointer;
 }
 
-select selectvalue { padding: 5dp 8dp; color: #e6edf3; }
-select selectarrow {
-    width: 22dp;
-    height: 28dp;
-    background-color: rgba(57, 208, 216, 25);
-    border-left-width: 1dp;
-    border-left-color: rgba(48, 54, 61, 110);
-}
-select selectbox {
-    background-color: #0d1218;
-    border-width: 1dp;
-    border-color: rgba(57, 208, 216, 100);
-    border-radius: 6dp;
-    padding: 4dp;
-    max-height: 220dp;
-    overflow-y: auto;
-}
+select selectvalue { padding: 4dp 8dp; color: #e6edf3; }
+select selectarrow { width: 22dp; height: 27dp; background-color: rgba(57, 208, 216, 28); border-left-width: 1dp; border-left-color: rgba(56, 72, 92, 110); }
+select selectbox { background-color: #0b1019; border-width: 1dp; border-color: rgba(57, 208, 216, 120); border-radius: 6dp; padding: 4dp; max-height: 240dp; overflow-y: auto; }
 select selectbox option { padding: 6dp 10dp; color: #e6edf3; border-radius: 4dp; }
-select selectbox option:hover { background-color: rgba(57, 208, 216, 50); color: #ffffff; }
-select selectbox option:checked { background-color: rgba(57, 208, 216, 80); color: #39d0d8; font-weight: bold; }
+select selectbox option:hover { background-color: rgba(57, 208, 216, 55); color: #ffffff; }
+select selectbox option:checked { background-color: rgba(57, 208, 216, 85); color: #56d4dd; font-weight: bold; }
 
 button {
     font-family: "Segoe UI";
-    font-size: 13dp;
+    font-size: 12.5dp;
     cursor: pointer;
     border-radius: 6dp;
     text-align: center;
-    padding: 6dp 12dp;
+    padding: 5dp 11dp;
     border-width: 1dp;
     border-color: transparent;
     background-color: transparent;
@@ -138,52 +112,86 @@ button {
 }
 
 .btn-primary {
-    decorator: linear-gradient(135deg, rgba(57, 208, 216, 60), rgba(88, 166, 255, 65));
-    border-color: rgba(57, 208, 216, 100);
-    color: #e6edf3;
+    decorator: linear-gradient(135deg, rgba(57, 208, 216, 82), rgba(145, 112, 255, 82));
+    border-color: rgba(57, 208, 216, 130);
+    color: #ffffff;
     font-weight: bold;
 }
 
 .btn-primary:hover {
-    decorator: linear-gradient(135deg, rgba(57, 208, 216, 100), rgba(88, 166, 255, 100));
-    border-color: #39d0d8;
-    box-shadow: 0 0 14dp rgba(57, 208, 216, 70);
+    decorator: linear-gradient(135deg, rgba(57, 208, 216, 130), rgba(145, 112, 255, 130));
+    border-color: #56d4dd;
+    box-shadow: 0 0 16dp rgba(57, 208, 216, 95);
 }
 
-.btn-green { background-color: rgba(63, 185, 80, 35); border-color: rgba(63, 185, 80, 90); color: #3fb950; font-weight: bold; }
-.btn-green:hover { background-color: rgba(63, 185, 80, 70); color: #ffffff; }
+.btn-exec {
+    decorator: linear-gradient(135deg, rgba(46, 196, 120, 95), rgba(57, 208, 216, 95));
+    border-color: rgba(63, 215, 140, 150);
+    color: #ffffff;
+    font-weight: bold;
+    box-shadow: 0 0 14dp rgba(46, 196, 120, 70);
+}
 
-.btn-blue { background-color: rgba(88, 166, 255, 35); border-color: rgba(88, 166, 255, 90); color: #58a6ff; font-weight: bold; }
-.btn-blue:hover { background-color: rgba(88, 166, 255, 70); color: #ffffff; }
+.btn-exec:hover {
+    decorator: linear-gradient(135deg, rgba(46, 196, 120, 145), rgba(57, 208, 216, 145));
+    box-shadow: 0 0 22dp rgba(63, 215, 140, 120);
+}
 
-.btn-cyan { background-color: rgba(57, 208, 216, 35); border-color: rgba(57, 208, 216, 90); color: #39d0d8; font-weight: bold; }
+.btn-blue {
+    background-color: rgba(88, 166, 255, 36);
+    border-color: rgba(88, 166, 255, 95);
+    color: #79c0ff;
+    font-weight: bold;
+}
+.btn-blue:hover { background-color: rgba(88, 166, 255, 72); color: #ffffff; }
+
+.btn-cyan {
+    background-color: rgba(57, 208, 216, 34);
+    border-color: rgba(57, 208, 216, 95);
+    color: #56d4dd;
+    font-weight: bold;
+}
 .btn-cyan:hover { background-color: rgba(57, 208, 216, 70); color: #ffffff; }
 
-.btn-danger { background-color: rgba(248, 81, 73, 38); border-color: rgba(248, 81, 73, 85); color: #f85149; font-weight: bold; }
-.btn-danger:hover { background-color: rgba(248, 81, 73, 75); color: #ffffff; }
+.btn-danger {
+    background-color: rgba(248, 81, 73, 38);
+    border-color: rgba(248, 81, 73, 95);
+    color: #ff7b72;
+    font-weight: bold;
+}
+.btn-danger:hover { background-color: rgba(248, 81, 73, 76); color: #ffffff; }
 
-.btn-orange { background-color: rgba(210, 153, 34, 35); border-color: rgba(210, 153, 34, 85); color: #d29922; font-weight: bold; }
-.btn-orange:hover { background-color: rgba(210, 153, 34, 70); color: #ffffff; }
+.btn-orange {
+    background-color: rgba(210, 153, 34, 38);
+    border-color: rgba(210, 153, 34, 95);
+    color: #e3b341;
+    font-weight: bold;
+}
+.btn-orange:hover { background-color: rgba(210, 153, 34, 72); color: #ffffff; }
 
-.btn-ghost { background-color: rgba(255, 255, 255, 8); border-color: rgba(48, 54, 61, 130); color: #8b949e; }
-.btn-ghost:hover { background-color: #2a3142; color: #e6edf3; }
+.btn-ghost {
+    background-color: rgba(255, 255, 255, 10);
+    border-color: rgba(56, 72, 92, 140);
+    color: #a3b3c6;
+}
+.btn-ghost:hover { background-color: rgba(57, 208, 216, 28); border-color: #39d0d8; color: #ffffff; }
 
-button.disabled { opacity: 0.45; cursor: default; }
+button.disabled { opacity: 0.40; cursor: default; }
 
 .badge {
     display: inline-block;
-    padding: 2dp 8dp;
+    padding: 2dp 7dp;
     border-radius: 4dp;
     font-size: 11dp;
     font-weight: bold;
     border-width: 1dp;
 }
 
-.badge-blue { background-color: rgba(88, 166, 255, 38); color: #58a6ff; border-color: rgba(88, 166, 255, 65); }
-.badge-purple { background-color: rgba(188, 140, 255, 38); color: #bc8cff; border-color: rgba(188, 140, 255, 65); }
-.badge-green { background-color: rgba(63, 185, 80, 38); color: #3fb950; border-color: rgba(63, 185, 80, 65); }
-.badge-orange { background-color: rgba(210, 153, 34, 38); color: #d29922; border-color: rgba(210, 153, 34, 65); }
-.badge-red { background-color: rgba(248, 81, 73, 38); color: #f85149; border-color: rgba(248, 81, 73, 65); }
-.badge-cyan { background-color: rgba(57, 208, 216, 38); color: #39d0d8; border-color: rgba(57, 208, 216, 65); }
+.badge-cyan { background-color: rgba(57, 208, 216, 36); color: #56d4dd; border-color: rgba(57, 208, 216, 78); }
+.badge-purple { background-color: rgba(188, 140, 255, 36); color: #d2a8ff; border-color: rgba(188, 140, 255, 78); }
+.badge-green { background-color: rgba(63, 185, 80, 36); color: #56d364; border-color: rgba(63, 185, 80, 78); }
+.badge-orange { background-color: rgba(210, 153, 34, 36); color: #e3b341; border-color: rgba(210, 153, 34, 78); }
+.badge-red { background-color: rgba(248, 81, 73, 36); color: #ff7b72; border-color: rgba(248, 81, 73, 78); }
+.badge-blue { background-color: rgba(88, 166, 255, 36); color: #79c0ff; border-color: rgba(88, 166, 255, 78); }
 
 .hidden { display: none; }

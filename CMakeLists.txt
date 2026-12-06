@@ -7,11 +7,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 
+# Reuse local FluxSAI _deps sources if available for fast offline/instant configure
+set(_FLUXSAI_DEPS "E:/FluxSAI/build/_deps")
+
 # 1. SDL2 (static)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+if(EXISTS "${_FLUXSAI_DEPS}/sdl2-src/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_SDL2 "${_FLUXSAI_DEPS}/sdl2-src" CACHE PATH "" FORCE)
+endif()
 FetchContent_Declare(
     SDL2
     GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
@@ -27,6 +33,9 @@ set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+if(EXISTS "${_FLUXSAI_DEPS}/freetype-src/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_FREETYPE "${_FLUXSAI_DEPS}/freetype-src" CACHE PATH "" FORCE)
+endif()
 FetchContent_Declare(
     freetype
     GIT_REPOSITORY https://github.com/freetype/freetype.git
@@ -39,6 +48,9 @@ list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 # 3. nlohmann/json
 set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+if(EXISTS "${_FLUXSAI_DEPS}/nlohmann_json-src/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON "${_FLUXSAI_DEPS}/nlohmann_json-src" CACHE PATH "" FORCE)
+endif()
 FetchContent_Declare(
     nlohmann_json
     GIT_REPOSITORY https://github.com/nlohmann/json.git
@@ -52,6 +64,9 @@ set(RMLUI_SAMPLES OFF CACHE BOOL "" FORCE)
 set(RMLUI_TESTS OFF CACHE BOOL "" FORCE)
 set(RMLUI_SVG_PLUGIN OFF CACHE BOOL "" FORCE)
 set(RMLUI_LOTTIE_PLUGIN OFF CACHE BOOL "" FORCE)
+if(EXISTS "${_FLUXSAI_DEPS}/rmlui-src/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_RMLUI "${_FLUXSAI_DEPS}/rmlui-src" CACHE PATH "" FORCE)
+endif()
 FetchContent_Declare(
     RmlUi
     GIT_REPOSITORY https://github.com/mikke89/RmlUi.git
@@ -68,18 +83,16 @@ endif()
 
 set(FLUXPHASER_SOURCES
     src/main.cpp
-    src/core/ConditionMeta.cpp
     src/core/I18n.cpp
-    src/core/PhaseValidator.cpp
-    src/core/SqlGenerator.cpp
-    src/core/SqlParser.cpp
+    src/core/PhaseMetadata.cpp
+    src/core/PhasePresets.cpp
+    src/core/PhaseSqlGenerator.cpp
     src/core/Storage.cpp
     src/db/MySqlClient.cpp
     src/platform/WinPlatform.cpp
-    src/ui/BackgroundRenderer.cpp
     src/ui/AppWindow.cpp
+    src/ui/PhaseBackgroundRenderer.cpp
     src/ui/PhaserController.cpp
-    assets/fluxphaser.rc
 )
 
 set(RMLUI_BACKEND_SOURCES

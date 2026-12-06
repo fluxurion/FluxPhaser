@@ -18,10 +18,4 @@ if errorlevel 1 (
 
 echo.
 echo Build succeeded! Executable: build\Release\FluxPhaser.exe
-if exist "%USERPROFILE%\Desktop" (
-    copy /Y "build\Release\FluxPhaser.exe" "%USERPROFILE%\Desktop\FluxPhaser.exe" >nul
-    copy /Y "build\Release\libmysql.dll" "%USERPROFILE%\Desktop\libmysql.dll" >nul 2>&1
-    xcopy /E /I /Y "build\Release\ui" "%USERPROFILE%\Desktop\ui" >nul
-    echo Copied FluxPhaser.exe + ui\ to Desktop.
-)
 pause

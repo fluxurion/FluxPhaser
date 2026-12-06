@@ -1,6 +1,6 @@
 <rml>
 <head>
-    <title>FluxPhaser — HeronCore Phasing Editor</title>
+    <title>FluxPhaser — HeronCore Phasing Studio</title>
     <link type="text/rcss" href="styles/base.rcss" />
     <link type="text/rcss" href="styles/components.rcss" />
     <link type="text/rcss" href="styles/light.rcss" />

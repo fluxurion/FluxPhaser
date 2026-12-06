@@ -29,25 +29,20 @@ std::string WideToUtf8(const std::wstring& w) {
     return s;
 }
 
-std::string GetRoamingRoot() {
+} // namespace
+
+std::string GetAppDataDir() {
     PWSTR path = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &path)) && path) {
         std::wstring ws(path);
         CoTaskMemFree(path);
-        return WideToUtf8(ws);
+        return (std::filesystem::path(ws) / "FluxPhaser").string();
     }
     const char* appdata = std::getenv("APPDATA");
-    return (appdata && *appdata) ? std::string(appdata) : ".";
-}
-
-} // namespace
-
-std::string GetAppDataDir() {
-    return (std::filesystem::path(GetRoamingRoot()) / "FluxPhaser").string();
-}
-
-std::string GetFluxSaiConfigPath() {
-    return (std::filesystem::path(GetRoamingRoot()) / "FluxSAI" / "config.json").string();
+    if (appdata && *appdata) {
+        return (std::filesystem::path(appdata) / "FluxPhaser").string();
+    }
+    return (std::filesystem::path(GetExeDir()) / "data").string();
 }
 
 std::string GetExeDir() {
@@ -67,14 +62,18 @@ std::string OpenFileDialogSql(const std::string& title) {
     ofn.nMaxFile = 4096;
     ofn.lpstrTitle = wtitle.c_str();
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    if (GetOpenFileNameW(&ofn)) return WideToUtf8(file_buf);
+    if (GetOpenFileNameW(&ofn)) {
+        return WideToUtf8(file_buf);
+    }
     return "";
 }
 
 std::string SaveFileDialogSql(const std::string& default_name, const std::string& title) {
     wchar_t file_buf[4096] = {};
     std::wstring wdef = Utf8ToWide(default_name);
-    if (wdef.size() < 4095) wcsncpy_s(file_buf, wdef.c_str(), _TRUNCATE);
+    if (wdef.size() < 4095) {
+        wcsncpy_s(file_buf, wdef.c_str(), _TRUNCATE);
+    }
     std::wstring wtitle = Utf8ToWide(title);
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
@@ -84,7 +83,9 @@ std::string SaveFileDialogSql(const std::string& default_name, const std::string
     ofn.nMaxFile = 4096;
     ofn.lpstrTitle = wtitle.c_str();
     ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    if (GetSaveFileNameW(&ofn)) return WideToUtf8(file_buf);
+    if (GetSaveFileNameW(&ofn)) {
+        return WideToUtf8(file_buf);
+    }
     return "";
 }
 
@@ -114,12 +115,33 @@ bool SetClipboardTextUtf8(const std::string& text) {
     EmptyClipboard();
     size_t bytes = (w.size() + 1) * sizeof(wchar_t);
     HGLOBAL hg = GlobalAlloc(GMEM_MOVEABLE, bytes);
-    if (!hg) { CloseClipboard(); return false; }
+    if (!hg) {
+        CloseClipboard();
+        return false;
+    }
     void* ptr = GlobalLock(hg);
-    if (ptr) { memcpy(ptr, w.c_str(), bytes); GlobalUnlock(hg); }
+    if (ptr) {
+        memcpy(ptr, w.c_str(), bytes);
+        GlobalUnlock(hg);
+    }
     SetClipboardData(CF_UNICODETEXT, hg);
     CloseClipboard();
     return true;
+}
+
+std::string GetClipboardTextUtf8() {
+    if (!OpenClipboard(nullptr)) return "";
+    HANDLE h = GetClipboardData(CF_UNICODETEXT);
+    std::string out;
+    if (h) {
+        const wchar_t* p = static_cast<const wchar_t*>(GlobalLock(h));
+        if (p) {
+            out = WideToUtf8(p);
+            GlobalUnlock(h);
+        }
+    }
+    CloseClipboard();
+    return out;
 }
 
 void AttachParentConsoleForCli() {

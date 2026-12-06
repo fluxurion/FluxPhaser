@@ -9,6 +9,14 @@ struct MYSQL;
 
 namespace phaser {
 
+struct SqlExecResult {
+    bool ok = false;
+    int executed_statements = 0;
+    uint64_t total_affected_rows = 0;
+    std::string message;
+    std::string failed_statement;
+};
+
 class MySqlClient {
 public:
     MySqlClient();
@@ -17,44 +25,43 @@ public:
     MySqlClient(const MySqlClient&) = delete;
     MySqlClient& operator=(const MySqlClient&) = delete;
 
-    bool TestConnection(const DbConfig& cfg, std::string& out_msg);
-    bool Connect(const DbConfig& cfg, std::string& out_msg);
+    bool TestConnection(const DbConfig& cfg, std::string& out_message);
+    bool Connect(const DbConfig& cfg, std::string& out_message);
     void Disconnect();
     bool IsConnected() const;
 
-    bool FetchZoneOverview(std::vector<ZoneSummary>& out_zones, std::string& out_err);
+    bool LoadPhaseDefinitions(
+        const std::string& filter,
+        std::vector<PhaseDefinitionRow>& out_defs,
+        std::vector<PhaseConditionRow>& out_conds,
+        std::string& out_error);
 
-    bool LoadZoneWorkspace(
-        uint32_t zone_id,
-        uint32_t optional_map_id,
-        ZoneWorkspace& out_ws,
-        std::string& out_err);
+    bool LoadPhaseAreas(
+        const std::string& filter,
+        std::vector<PhaseAreaRow>& out_areas,
+        std::string& out_error);
 
-    bool LoadSpawnsByMap(
-        uint32_t map_id,
-        bool legacy_mask_only,
-        std::vector<SpawnPhaseRow>& out_spawns,
-        std::string& out_err);
-
-    bool LoadTerrainSwapsByMap(
-        uint32_t map_id,
-        std::vector<TerrainSwapDefaultRow>& out_defaults,
+    bool LoadTerrainSwaps(
+        std::vector<TerrainSwapDefaultRow>& out_swaps,
         std::vector<TerrainWorldMapRow>& out_worldmaps,
-        std::vector<ConditionRow>& out_conds,
-        std::string& out_err);
+        std::vector<PhaseConditionRow>& out_conds,
+        std::string& out_error);
 
-    bool ApplyWorkspaceToDb(const ZoneWorkspace& ws, std::string& out_err);
+    bool LoadSpellPhases(
+        std::vector<SpellPhaseRow>& out_spells,
+        std::string& out_error);
+
+    bool LoadPhaseNames(
+        std::vector<PhaseNameRow>& out_names,
+        bool& out_table_exists,
+        std::string& out_error);
+
+    SqlExecResult ExecuteSqlBatch(const std::string& sql_script);
 
 private:
-    MYSQL* OpenRaw(const DbConfig& cfg, std::string& out_err) const;
+    MYSQL* OpenRawConnection(const DbConfig& cfg, std::string& out_error) const;
     std::string Escape(MYSQL* conn, const std::string& s) const;
-    bool Exec(MYSQL* conn, const std::string& sql, std::string& out_err) const;
-
-    bool QueryConditions(
-        MYSQL* conn,
-        const std::string& where_order,
-        std::vector<ConditionRow>& out_rows,
-        std::string& out_err) const;
+    bool QueryConditions(MYSQL* conn, const std::string& where_sql, std::vector<PhaseConditionRow>& out_rows, std::string& out_error) const;
 
     mutable std::mutex mutex_;
     MYSQL* conn_ = nullptr;
