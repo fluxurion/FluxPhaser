@@ -353,11 +353,19 @@ bool MySqlClient::LoadZoneExact(
     return true;
 }
 
+bool MySqlClient::FindCreatureSpawns(uint64_t id, bool by_guid,
+    std::vector<ZoneSpawnRow>& out_spawns, std::string& out_error) {
+    if (id == 0) { out_error = "Creature ID must be positive"; return false; }
+    return LoadZoneSpawns(0, {}, out_spawns, out_error, id, by_guid);
+}
+
 bool MySqlClient::LoadZoneSpawns(
     uint32_t zone_id,
     const std::vector<uint32_t>& phase_ids,
     std::vector<ZoneSpawnRow>& out_spawns,
-    std::string& out_error) {
+    std::string& out_error,
+    uint64_t creature_id,
+    bool by_guid) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!conn_) { out_error = "Not connected to database"; return false; }
     out_spawns.clear();
@@ -371,7 +379,7 @@ bool MySqlClient::LoadZoneSpawns(
             if (pids.size() >= 20) break;
         }
     }
-    if (zone_id == 0 && pids.empty()) {
+    if (zone_id == 0 && pids.empty() && creature_id == 0) {
         return true;
     }
 
@@ -427,12 +435,15 @@ bool MySqlClient::LoadZoneSpawns(
         return true;
     };
 
+    const std::string creature_where = creature_id == 0 ? build_where("c") :
+        std::string(by_guid ? "c.guid = " : "c.id = ") + std::to_string(creature_id);
     std::string cq =
         "SELECT c.guid, c.id, COALESCE(ct.Name1, ''), c.map, c.zoneId, c.areaId, "
         "c.phaseMask, COALESCE(c.PhaseId, ''), c.position_x, c.position_y, c.position_z, c.orientation, c.spawntimesecs "
         "FROM creature c LEFT JOIN creature_template_wdb ct ON ct.Entry = c.id "
-        "WHERE (" + build_where("c") + ") ORDER BY c.PhaseId, c.id, c.guid LIMIT 300";
+        "WHERE (" + creature_where + ") ORDER BY c.PhaseId, c.id, c.guid LIMIT " + (creature_id ? "151" : "300");
     if (!run_spawn_query(false, cq)) return false;
+    if (creature_id != 0) return true;
 
     std::string gq =
         "SELECT g.guid, g.id, COALESCE(gt.name, ''), g.map, g.zoneId, g.areaId, "

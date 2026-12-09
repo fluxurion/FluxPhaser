@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstdlib>
 #include <filesystem>
 #include <iomanip>
@@ -756,8 +757,11 @@ void PhaserController::RenderPhaseNames() {
 std::string PhaserController::BuildSpawnsListRml() const {
     std::ostringstream html;
     if (spawns_loading_) {
-        html << "<div class=\"glass-card\" style=\"padding:18dp;text-align:center;color:#56d4dd;\">Loading NPCs and GameObjects for active zone...</div>";
+        html << "<div class=\"glass-card\" style=\"padding:18dp;text-align:center;color:#56d4dd;\">Loading spawns...</div>";
         return html.str();
+    }
+    if (creature_search_active_ && creature_search_guids_.empty()) {
+        return "<div class=\"glass-card\" style=\"padding:16dp;\">No creature spawns found in the database.</div>";
     }
     if (zone_spawns_.empty()) {
         html << "<div class=\"glass-card\" style=\"padding:20dp;text-align:center;color:#8b949e;\">"
@@ -771,6 +775,7 @@ std::string PhaserController::BuildSpawnsListRml() const {
     size_t matched_total = 0;
     for (size_t i = 0; i < zone_spawns_.size(); ++i) {
         const auto& s = zone_spawns_[i];
+        if (creature_search_active_ && (s.is_gameobject || s.is_new || !creature_search_guids_.count(s.guid))) continue;
         if (spawn_type_filter_ == "npc" && s.is_gameobject) continue;
         if (spawn_type_filter_ == "go" && !s.is_gameobject) continue;
         if (spawn_type_filter_ == "modified" && !(s.is_new || s.dirty || s.marked_delete)) continue;
@@ -939,6 +944,23 @@ void PhaserController::RenderSpawns() {
             html << "<button class=\"filter-pill" << (spawn_phase_filter_ == tok ? " active" : "") << "\" data-action=\"set-spawn-phase\" data-val=\"" << EscapeXml(tok) << "\">Phase " << EscapeXml(tok) << "</button>";
         }
         html << "</div>";
+    }
+    html << "</div>";
+
+    html << "<div class=\"glass-card\" style=\"padding:12dp 15dp;margin-bottom:12dp;\">"
+         << "<div class=\"field-label\">" << (settings_.lang == Lang::Hu ? "Creature kereső · teljes adatbázis" : "Creature search · entire database") << "</div>"
+         << "<div class=\"grid-row\"><input type=\"text\" class=\"text\" style=\"width:200dp;margin-right:8dp;\" data-input=\"creature-lookup\" value=\"" << EscapeXml(creature_search_input_) << "\" />"
+         << "<button class=\"btn-cyan\" style=\"margin-right:6dp;\" data-action=\"find-creature-entry\">Entry ID</button>"
+         << "<button class=\"btn-blue\" data-action=\"find-creature-guid\">Spawn GUID</button>";
+    if (creature_search_active_) {
+        html << "<button class=\"btn-ghost\" style=\"margin-left:6dp;\" data-action=\"clear-creature-lookup\">"
+             << (settings_.lang == Lang::Hu ? "Vissza a listához" : "Back to list") << "</button>";
+    }
+    html << "</div><div class=\"field-label\">" << (settings_.lang == Lang::Hu
+        ? "Phase javítás: keresd meg a spawn GUID-ját, hasonlítsd össze egy jól működő spawnnal, majd ellenőrizd az SQL előnézetet."
+        : "Phase fix: find the spawn by GUID, compare it with a working spawn, then review the SQL preview.") << "</div>";
+    if (creature_search_active_ && creature_search_truncated_) {
+        html << "<div class=\"field-label\">" << (settings_.lang == Lang::Hu ? "Csak az első 150 találat látszik. Pontosításhoz keress GUID alapján." : "Showing the first 150 results. Search by GUID for a specific spawn.") << "</div>";
     }
     html << "</div>";
 
@@ -1420,6 +1442,17 @@ void PhaserController::HandleClick(Rml::Element* target) {
         RenderAll();
         return;
     }
+    if (action == "find-creature-entry" || action == "find-creature-guid") {
+        SearchCreatureSpawns(action == "find-creature-guid");
+        return;
+    }
+    if (action == "clear-creature-lookup") {
+        if (spawns_loading_) return;
+        creature_search_active_ = false;
+        creature_search_guids_.clear();
+        RenderSpawns();
+        return;
+    }
     if (action == "load-zone-spawns") {
         uint32_t z = EffectiveActiveZoneId();
         if (z == 0 && phase_defs_.empty()) {
@@ -1625,6 +1658,11 @@ void PhaserController::HandleInputChange(Rml::Element* target, bool from_enter) 
     if (!ctrl) return;
     std::string val = ctrl->GetValue();
 
+    if (input_id == "creature-lookup") {
+        creature_search_input_ = val;
+        if (from_enter) SearchCreatureSpawns(false);
+        return;
+    }
     if (input_id == "sim-zone") { sim_zone_ = val; return; }
     if (input_id == "sim-area") { sim_area_ = val; return; }
     if (input_id == "sim-map") { sim_map_ = val; return; }
@@ -2024,7 +2062,55 @@ void PhaserController::LoadZoneFromDb(uint32_t zone_id) {
     });
 }
 
+void PhaserController::SearchCreatureSpawns(bool by_guid) {
+    if (spawns_loading_) return;
+    if (!connected_) { ShowToast(T("notConnected"), "error"); return; }
+    const auto first = creature_search_input_.find_first_not_of(" \t\r\n");
+    const auto last = creature_search_input_.find_last_not_of(" \t\r\n");
+    const std::string text = first == std::string::npos ? "" : creature_search_input_.substr(first, last - first + 1);
+    uint64_t id = 0;
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, id);
+    if (result.ec != std::errc{} || result.ptr != end || id == 0 || (!by_guid && id > UINT32_MAX)) {
+        ShowToast(settings_.lang == Lang::Hu ? "Adj meg egy érvényes, pozitív Entry ID-t vagy GUID-ot." :
+            "Enter a valid positive Entry ID or GUID.", "error");
+        return;
+    }
+    spawns_loading_ = true;
+    RenderSpawns();
+    RunAsyncDb([this, id, by_guid]() -> std::function<void()> {
+        std::vector<ZoneSpawnRow> rows;
+        std::string err;
+        const bool ok = db_.FindCreatureSpawns(id, by_guid, rows, err);
+        return [this, ok, err = std::move(err), rows = std::move(rows)]() mutable {
+            spawns_loading_ = false;
+            if (ok) {
+                creature_search_active_ = true;
+                creature_search_truncated_ = rows.size() > 150;
+                if (creature_search_truncated_) rows.resize(150);
+                creature_search_guids_.clear();
+                spawn_type_filter_ = "all";
+                spawn_phase_filter_.clear();
+                spawn_search_filter_.clear();
+                std::unordered_set<uint64_t> staged;
+                for (const auto& row : zone_spawns_) {
+                    if (!row.is_gameobject && !row.is_new) staged.insert(row.guid);
+                }
+                for (auto& row : rows) {
+                    creature_search_guids_.insert(row.guid);
+                    if (staged.insert(row.guid).second) zone_spawns_.push_back(std::move(row));
+                }
+                RenderTopbar();
+            } else {
+                ShowToast(err, "error");
+            }
+            if (active_module_ == Module::Spawns) RenderSpawns();
+        };
+    });
+}
+
 void PhaserController::LoadZoneSpawnsFromDb(uint32_t zone_id) {
+    if (spawns_loading_) return;
     if (!connected_) { ShowToast(T("notConnected"), "error"); return; }
     std::vector<uint32_t> pids;
     for (const auto& pd : phase_defs_) {
@@ -2049,7 +2135,18 @@ void PhaserController::LoadZoneSpawnsFromDb(uint32_t zone_id) {
                 if (active_module_ == Module::Spawns) RenderSpawns();
                 return;
             }
+            // Reload the zone without dropping staged edits, including off-zone search results.
+            for (auto& row : zone_spawns_) {
+                if (!row.is_new && !row.dirty && !row.marked_delete) continue;
+                auto match = std::find_if(spawns.begin(), spawns.end(), [&](const ZoneSpawnRow& loaded) {
+                    return !row.is_new && row.guid == loaded.guid && row.is_gameobject == loaded.is_gameobject;
+                });
+                if (match == spawns.end()) spawns.push_back(std::move(row));
+                else *match = std::move(row);
+            }
             zone_spawns_ = std::move(spawns);
+            creature_search_active_ = false;
+            creature_search_guids_.clear();
             RenderSidebar();
             RenderTopbar();
             if (active_module_ == Module::Spawns) RenderSpawns();

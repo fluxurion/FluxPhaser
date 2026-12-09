@@ -82,6 +82,7 @@ private:
     void RefreshZonesSummary();
     void LoadZoneFromDb(uint32_t zone_id);
     void LoadZoneSpawnsFromDb(uint32_t zone_id);
+    void SearchCreatureSpawns(bool by_guid);
     void AddPhaseToActiveZone();
     void DuplicatePhaseDef(size_t pd_idx);
     void AddNewZoneSpawn(bool is_gameobject, const std::string& phase_id);
@@ -144,6 +145,10 @@ private:
     std::string spawn_type_filter_ = "all";
     std::string spawn_phase_filter_;
     std::string spawn_search_filter_;
+    std::string creature_search_input_;
+    bool creature_search_active_ = false;
+    bool creature_search_truncated_ = false;
+    std::set<uint64_t> creature_search_guids_;
     std::set<uint64_t> expanded_phase_defs_;
     bool phase_name_table_exists_ = false;
     SqlExecResult last_exec_;

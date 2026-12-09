@@ -33,6 +33,20 @@ void EnablePerMonitorDpiAwareness() {
     }
 }
 
+void SetNativeDarkCaption(HWND hwnd, bool dark) {
+    if (!hwnd) return;
+    HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!dwm) return;
+    using SetAttribute = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    if (auto set = reinterpret_cast<SetAttribute>(GetProcAddress(dwm, "DwmSetWindowAttribute"))) {
+        const BOOL value = dark ? TRUE : FALSE;
+        HRESULT result = set(hwnd, 20, &value, sizeof(value));
+        if (FAILED(result)) result = set(hwnd, 19, &value, sizeof(value));
+        if (SUCCEEDED(result)) RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
+    }
+    FreeLibrary(dwm);
+}
+
 float QueryWindowDpiScale(SDL_Window* window) {
     SDL_SysWMinfo wm{};
     SDL_VERSION(&wm.version);
@@ -144,10 +158,12 @@ int AppWindow::Run(bool smoke_test) {
     SDL_SetWindowMinimumSize(window, 1024, 660);
 
     // Set Win32 window icon from embedded resource
+    HWND native_window = nullptr;
     SDL_SysWMinfo wm{};
     SDL_VERSION(&wm.version);
     if (SDL_GetWindowWMInfo(window, &wm)) {
-        HWND hwnd = wm.info.win.window;
+        HWND hwnd = native_window = wm.info.win.window;
+        SetNativeDarkCaption(hwnd, true);
         HICON hicon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
         if (hicon) {
             SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hicon));
@@ -228,6 +244,9 @@ int AppWindow::Run(bool smoke_test) {
         return 1;
     }
 
+    bool dark_caption = !controller->IsLightTheme();
+    SetNativeDarkCaption(native_window, dark_caption);
+
     if (smoke_test) {
         auto render_frame = [&](float t) {
             controller->Tick();
@@ -287,6 +306,11 @@ int AppWindow::Run(bool smoke_test) {
         context->Update();
 
         float elapsed = static_cast<float>(SDL_GetTicks64() - start_ticks) / 1000.0f;
+        const bool next_dark_caption = !controller->IsLightTheme();
+        if (dark_caption != next_dark_caption) {
+            dark_caption = next_dark_caption;
+            SetNativeDarkCaption(native_window, dark_caption);
+        }
         bg.Render(win_w, win_h, elapsed, controller->IsLightTheme(), controller->ActiveModuleIndex());
         render_iface->BeginFrame();
         context->Render();

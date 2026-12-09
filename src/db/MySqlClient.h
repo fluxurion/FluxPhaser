@@ -51,7 +51,11 @@ public:
         uint32_t zone_id,
         const std::vector<uint32_t>& phase_ids,
         std::vector<ZoneSpawnRow>& out_spawns,
-        std::string& out_error);
+        std::string& out_error,
+        uint64_t creature_id = 0,
+        bool by_guid = false);
+
+    bool FindCreatureSpawns(uint64_t id, bool by_guid, std::vector<ZoneSpawnRow>& out_spawns, std::string& out_error);
 
     bool LoadPhaseAreas(
         const std::string& filter,
