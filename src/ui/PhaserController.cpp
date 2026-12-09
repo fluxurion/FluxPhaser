@@ -128,15 +128,16 @@ bool PhaserController::Initialize() {
 }
 
 void PhaserController::Tick() {
+    std::vector<std::function<void()>> ready;
     for (auto it = pending_tasks_.begin(); it != pending_tasks_.end();) {
         if (it->wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-            auto cb = it->get();
+            ready.push_back(it->get());
             it = pending_tasks_.erase(it);
-            if (cb) cb();
         } else {
             ++it;
         }
     }
+    for (auto& cb : ready) if (cb) cb();
     if (!toast_msg_.empty() && std::chrono::steady_clock::now() >= toast_until_) {
         toast_msg_.clear();
         RenderToast();
@@ -346,7 +347,11 @@ void PhaserController::RenderSidebar() {
     nav_btn(Module::Spawns, T("navSpawns"), zone_spawns_.size() + spawn_batches_.size() + spell_phases_.size(), "badge-purple");
     nav_btn(Module::Templates, T("navTemplates"), GetPhasePresets().size(), "badge-cyan");
     nav_btn(Module::SqlStudio, T("navSqlStudio"), 0);
-    html << "</div>";
+    html << "</div><div class=\"section-title\">" << (settings_.lang == Lang::Hu ? "Munkamenet" : "Workspace") << "</div>"
+         << "<button class=\"btn-ghost\" data-action=\"undo-workspace\">Undo</button> "
+         << "<button class=\"btn-ghost\" data-action=\"redo-workspace\">Redo</button> "
+         << "<button class=\"btn-ghost\" data-action=\"save-project\">" << (settings_.lang == Lang::Hu ? "Mentés" : "Save") << "</button> "
+         << "<button class=\"btn-ghost\" data-action=\"open-project\">" << (settings_.lang == Lang::Hu ? "Megnyitás" : "Open") << "</button>";
 
     html << "<div class=\"sidebar-footer\">"
          << "<span class=\"badge badge-cyan\">HeronCore BFA Phasing</span>"
@@ -359,6 +364,7 @@ PhaseWorkspaceData PhaserController::BuildWorkspaceData() const {
     PhaseWorkspaceData ws;
     ws.phase_defs = phase_defs_;
     ws.phase_areas = phase_areas_;
+    ws.clear_phase_area_ids.assign(clear_phase_area_ids_.begin(), clear_phase_area_ids_.end());
     ws.phase_names = phase_names_;
     ws.terrain_swaps = terrain_swaps_;
     ws.terrain_worldmaps = terrain_worldmaps_;
@@ -1041,6 +1047,7 @@ void PhaserController::RenderSqlStudio() {
         html << "</div>";
     }
 
+    html << BuildWorkspacePanelRml();
     html << "<div class=\"glass-card sql-panel\">"
          << "<div class=\"sql-code-box\">"
          << (stmts.empty() ? "<div style=\"color:#6e7681;text-align:center;padding-top:40dp;\">No phasing rows configured yet.</div>" : HighlightSqlToRml(sql))
@@ -1227,13 +1234,25 @@ void PhaserController::OnDomEvent(Rml::Event& ev) {
     auto* target = ev.GetTargetElement();
     if (!target) return;
     if (ev.GetId() == Rml::EventId::Click) {
+        Rml::String action;
+        if (!FindAncestorWithAttr(target, "data-action", action)) return;
+        if (action == "undo-workspace" || action == "redo-workspace") {
+            HandleWorkspaceAction(action);
+            return;
+        }
+        auto before = CaptureSession();
         HandleClick(target);
+        RecordWorkspaceEdit(std::move(before));
     } else if (ev.GetId() == Rml::EventId::Change) {
+        auto before = CaptureSession();
         HandleInputChange(target, false);
+        RecordWorkspaceEdit(std::move(before));
     } else if (ev.GetId() == Rml::EventId::Keydown) {
         int key = ev.GetParameter<int>("key_identifier", 0);
         if (key == Rml::Input::KI_RETURN || key == Rml::Input::KI_NUMPADENTER) {
+            auto before = CaptureSession();
             HandleInputChange(target, true);
+            RecordWorkspaceEdit(std::move(before));
         }
     }
 }
@@ -1243,6 +1262,7 @@ void PhaserController::HandleClick(Rml::Element* target) {
     Rml::Element* el = FindAncestorWithAttr(target, "data-action", action);
     if (!el) return;
 
+    if (HandleWorkspaceAction(action)) return;
     if (action == "stop-prop") return;
     if (action == "close-modal") { active_modal_ = ModalType::None; RenderModal(); return; }
     if (action == "close-popup") { active_popup_ = PopupType::None; RenderPopup(); return; }
@@ -1374,6 +1394,7 @@ void PhaserController::HandleClick(Rml::Element* target) {
     if (action == "clear-all") {
         phase_defs_.clear();
         phase_areas_.clear();
+        clear_phase_area_ids_.clear();
         terrain_swaps_.clear();
         terrain_worldmaps_.clear();
         spell_phases_.clear();
@@ -1520,7 +1541,11 @@ void PhaserController::HandleClick(Rml::Element* target) {
     }
 
     if (action == "add-phasearea") { phase_areas_.push_back({8717, 169, "Area phase", false}); RenderAll(); return; }
-    if (action == "del-phasearea" && idx < phase_areas_.size()) { phase_areas_.erase(phase_areas_.begin() + static_cast<ptrdiff_t>(idx)); RenderAll(); return; }
+    if (action == "del-phasearea" && idx < phase_areas_.size()) {
+        clear_phase_area_ids_.insert(phase_areas_[idx].area_id);
+        phase_areas_.erase(phase_areas_.begin() + static_cast<ptrdiff_t>(idx));
+        RenderAll(); return;
+    }
     if (action == "toggle-pa-disabled" && idx < phase_areas_.size()) { phase_areas_[idx].disabled = !phase_areas_[idx].disabled; RenderAll(); return; }
     if (action == "convert-area" && idx < phase_areas_.size()) { ConvertAreaToPhaseDef(idx); return; }
 
@@ -1600,6 +1625,12 @@ void PhaserController::HandleInputChange(Rml::Element* target, bool from_enter) 
     if (!ctrl) return;
     std::string val = ctrl->GetValue();
 
+    if (input_id == "sim-zone") { sim_zone_ = val; return; }
+    if (input_id == "sim-area") { sim_area_ = val; return; }
+    if (input_id == "sim-map") { sim_map_ = val; return; }
+    if (input_id == "sim-level") { sim_level_ = val; return; }
+    if (input_id == "sim-quests") { sim_quests_ = val; return; }
+    if (input_id == "sim-auras") { sim_auras_ = val; return; }
     if (input_id == "db-filter") { db_filter_ = val; if (from_enter) LoadFromDbForActiveModule(); return; }
     if (input_id == "popup-filter") { popup_filter_ = val; RenderPopup(); return; }
     if (input_id == "db-host") { modal_db_.host = val; return; }
@@ -1960,6 +1991,13 @@ void PhaserController::LoadZoneFromDb(uint32_t zone_id) {
         bool ok = db_.LoadZoneExact(zone_id, defs, conds, areas, err);
         return [this, ok, err, zone_id, defs, conds, areas]() mutable {
             if (!ok) { ShowToast(err, "error"); return; }
+            zone_baseline_.db_zone = zone_id;
+            zone_baseline_.db_defs = defs;
+            zone_baseline_.db_conditions = conds;
+            zone_baseline_.db_areas = areas;
+            undo_.clear();
+            redo_.clear();
+            project_status_.clear();
             active_zone_id_ = zone_id;
             zone_input_str_ = std::to_string(zone_id);
             phase_list_filter_.clear();

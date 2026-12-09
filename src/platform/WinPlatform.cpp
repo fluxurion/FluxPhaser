@@ -52,12 +52,12 @@ std::string GetExeDir() {
     return std::filesystem::path(std::wstring(buf, len)).parent_path().string();
 }
 
-std::string OpenFileDialogSql(const std::string& title) {
+std::string OpenFileDialogSql(const std::string& title, bool project) {
     wchar_t file_buf[4096] = {};
     std::wstring wtitle = Utf8ToWide(title);
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
-    ofn.lpstrFilter = L"SQL Files (*.sql)\0*.sql\0All Files (*.*)\0*.*\0";
+    ofn.lpstrFilter = project ? L"FluxPhaser Project (*.fluxphaser)\0*.fluxphaser\0" : L"SQL Files (*.sql)\0*.sql\0All Files (*.*)\0*.*\0";
     ofn.lpstrFile = file_buf;
     ofn.nMaxFile = 4096;
     ofn.lpstrTitle = wtitle.c_str();
@@ -68,7 +68,7 @@ std::string OpenFileDialogSql(const std::string& title) {
     return "";
 }
 
-std::string SaveFileDialogSql(const std::string& default_name, const std::string& title) {
+std::string SaveFileDialogSql(const std::string& default_name, const std::string& title, bool project) {
     wchar_t file_buf[4096] = {};
     std::wstring wdef = Utf8ToWide(default_name);
     if (wdef.size() < 4095) {
@@ -77,8 +77,8 @@ std::string SaveFileDialogSql(const std::string& default_name, const std::string
     std::wstring wtitle = Utf8ToWide(title);
     OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
-    ofn.lpstrFilter = L"SQL Files (*.sql)\0*.sql\0All Files (*.*)\0*.*\0";
-    ofn.lpstrDefExt = L"sql";
+    ofn.lpstrFilter = project ? L"FluxPhaser Project (*.fluxphaser)\0*.fluxphaser\0" : L"SQL Files (*.sql)\0*.sql\0All Files (*.*)\0*.*\0";
+    ofn.lpstrDefExt = project ? L"fluxphaser" : L"sql";
     ofn.lpstrFile = file_buf;
     ofn.nMaxFile = 4096;
     ofn.lpstrTitle = wtitle.c_str();

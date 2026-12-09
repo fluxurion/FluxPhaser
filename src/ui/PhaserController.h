@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../core/PhaseTypes.h"
+#include "../core/WorkspaceTools.h"
 #include "../core/Storage.h"
 #include "../db/MySqlClient.h"
 
@@ -94,7 +94,20 @@ private:
     void WriteHeronCoreUpdateFile();
     void CopySqlToClipboard();
     void RunAsyncDb(std::function<std::function<void()>()> work);
-    struct PhaseWorkspaceData BuildWorkspaceData() const;
+    PhaseWorkspaceData BuildWorkspaceData() const;
+    WorkspaceSession CaptureSession() const;
+    void RestoreSession(const WorkspaceSession& session);
+    void RecordWorkspaceEdit(WorkspaceSession before);
+    bool HandleWorkspaceAction(const std::string& action);
+    std::string BuildWorkspacePanelRml() const;
+    void CheckProjectBaseline();
+
+    WorkspaceSession zone_baseline_;
+    std::vector<WorkspaceSession> undo_, redo_;
+    std::string project_status_;
+    std::string sim_zone_, sim_area_, sim_map_ = "0", sim_level_ = "1", sim_quests_, sim_auras_;
+    bool show_export_changes_ = false;
+    bool show_simulation_ = false;
 
     Rml::Context* context_ = nullptr;
     Rml::ElementDocument* doc_ = nullptr;
@@ -110,6 +123,7 @@ private:
     // Workspace data
     std::vector<PhaseDefinitionRow> phase_defs_;
     std::vector<PhaseAreaRow> phase_areas_;
+    std::set<uint32_t> clear_phase_area_ids_;
     std::vector<PhaseNameRow> phase_names_;
     std::vector<TerrainSwapDefaultRow> terrain_swaps_;
     std::vector<TerrainWorldMapRow> terrain_worldmaps_;

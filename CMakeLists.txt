@@ -87,6 +87,8 @@ set(FLUXPHASER_SOURCES
     src/core/PhaseMetadata.cpp
     src/core/PhasePresets.cpp
     src/core/PhaseSqlGenerator.cpp
+    src/core/WorkspaceTools.cpp
+    src/ui/PhaserWorkspaceUi.cpp
     src/core/Storage.cpp
     src/db/MySqlClient.cpp
     src/platform/WinPlatform.cpp

@@ -64,7 +64,7 @@ std::string GenerateFullPhasingSQL(const PhaseWorkspaceData& data, bool include_
     std::set<uint32_t> pd_zones;
     for (const auto& pd : data.phase_defs) pd_zones.insert(pd.zone_id);
 
-    std::set<uint32_t> pa_areas;
+    std::set<uint32_t> pa_areas(data.clear_phase_area_ids.begin(), data.clear_phase_area_ids.end());
     for (const auto& pa : data.phase_areas) pa_areas.insert(pa.area_id);
     if (data.clear_phase_area_for_zones) {
         for (uint32_t z : pd_zones) pa_areas.insert(z);
